@@ -62,9 +62,12 @@ returns `{"error": code, "message": message}`. Two other handlers cover the
 remaining cases:
 
 - **Request validation failures** return 422
-  `{"error": "VALIDATION_ERROR", "detail": [...]}`. The errors go through
-  `jsonable_encoder` because a raw `ValueError` in the error context would
-  otherwise crash JSON encoding and turn a 422 into a 500.
+  `{"error": "VALIDATION_ERROR", "message": "...", "detail": [...]}`.
+  `validation_message()` joins the errors into one readable line, such as
+  `password: String should have at least 8 characters`, because all three
+  frontends show only the `message` field of an error response. The errors
+  go through `jsonable_encoder` because a raw `ValueError` in the error
+  context would otherwise crash JSON encoding and turn a 422 into a 500.
 - **Any other exception** is logged and returns a generic 500
   `INTERNAL_ERROR`, so no stack trace reaches the client.
 

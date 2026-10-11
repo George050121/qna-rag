@@ -20,6 +20,10 @@ Admins use the local account created at startup from
 `ADMIN_USERNAME`/`ADMIN_PASSWORD` in `.env`. The `grader` account is also a
 global admin.
 
+After a successful login it checks the token's role with `isAdminToken()`
+(`src/lib/auth.ts`). A non-admin account, such as a local `USER`, gets "This
+account doesn't have admin access." and its token is not stored.
+
 ## `CoursesPage.tsx`
 
 Lists every course. **New Course** creates a course from a name and a

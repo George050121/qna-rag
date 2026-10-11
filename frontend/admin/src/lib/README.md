@@ -1,12 +1,13 @@
 # `frontend/admin/src/lib/`
 
 The admin app's `lib/` is smaller than the student and staff versions. It has
-only the API client and the class-name helper, with no `CourseContext` and no
-`types.ts`.
+the API client, a token role check and the class-name helper, with no
+`CourseContext` and no `types.ts`.
 
 | File | Purpose |
 |---|---|
 | `api.ts` | `api.get/post/put/patch/delete`, plus **`postForm`** for file uploads |
+| `auth.ts` | `tokenRole()` and `isAdminToken()`: read the global role from a JWT payload |
 | `utils.ts` | `cn()`: `clsx` combined with `tailwind-merge` (identical to the other apps) |
 
 ## `api.ts`
@@ -27,6 +28,18 @@ Differences from the student and staff clients:
   `apiFetch`. On the backend, these uploads are read with
   `read_upload_capped` (`backend/app/common/uploads.py`), which has a
   **2 MB limit by default**.
+
+## `auth.ts`
+
+`tokenRole(token)` base64url-decodes the middle part of the JWT and returns
+its `role` claim (`"USER"` or `"ADMIN"`), or `null` if the token is missing
+or malformed. `isAdminToken(token)` is `tokenRole(token) === "ADMIN"`. Two
+places use it: `RequireAdmin` in `App.tsx`, and `LoginPage`, which rejects a
+non-admin account right after login.
+
+**It doesn't verify the signature**, so a forged token would get past it.
+That's acceptable because it only decides which UI to show. Every admin API
+call is still checked by `require_admin` on the backend.
 
 ## Why there is no `CourseContext` or `types.ts`
 

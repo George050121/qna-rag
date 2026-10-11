@@ -16,7 +16,7 @@ npm run dev:admin        # from the repo root, or `npm run dev` here
 |---|---|---|
 | URL | http://localhost:5175 | `/admin/` behind nginx (http://localhost:8080/admin/ locally) |
 | API | Vite proxies `/api` → `http://localhost:8000` | Same origin, routed by nginx |
-| Sign in | `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env` | the same account, or `grader` (course staff only) |
+| Sign in | `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env` | the same account, or the `grader` ADMIN account (only course staff know its password) |
 
 ## Layout
 
@@ -25,9 +25,9 @@ admin/
 ├── index.html, vite.config.ts, tailwind.config.ts   port 5175, base /admin/, page title "QnA — Admin"
 └── src/
     ├── main.tsx, index.css      identical to the student app
-    ├── App.tsx                  routes, token guard, sidebar layout
+    ├── App.tsx                  routes, admin-role guard, sidebar layout
     ├── components/ui/           identical copy of the shared primitives        → see its README
-    ├── lib/                     api client (+ postForm for CSV uploads), cn()  → see its README
+    ├── lib/                     api client (+ postForm), token role check, cn() → see its README
     └── pages/                   courses, roster/staff, users, user detail       → see its README
 ```
 
@@ -36,7 +36,7 @@ admin/
 ```
 <BrowserRouter basename=BASE_URL>          (no CourseProvider: the admin app isn't course-scoped)
   /login                         → LoginPage
-  <RequireAdmin>                 redirects to /login if localStorage has no token
+  <RequireAdmin>                 redirects to /login unless the stored token's role is ADMIN
     <AdminLayout>                left sidebar: Courses, Users, Logout
       /courses                   → CoursesPage
       /courses/:courseId/roster  → RosterPage
@@ -45,16 +45,20 @@ admin/
   *                              → /courses
 ```
 
-- **`RequireAdmin` only checks that a token exists, not that the user is an
-  admin.** A non-admin local account can sign in and see the sidebar, but
-  every `/api/admin/...` call returns 403, because the backend's
-  `require_admin` dependency is the real check.
+- **`RequireAdmin` checks the role inside the token, not just that a token
+  exists.** `isAdminToken()` in `src/lib/auth.ts` decodes the JWT payload
+  and requires `role === "ADMIN"`. `LoginPage` runs the same check right
+  after login and shows "This account doesn't have admin access." instead of
+  storing a non-admin token. The signature isn't verified in the browser, so
+  this is only a UI guard: the backend's `require_admin` dependency is still
+  the real check, and every `/api/admin/...` call from a non-admin returns 403.
 - **Shared token storage:** all three apps store the token under the same
   `localStorage` key (`token`), but each dev server runs on its own port, so
   each app has separate storage. In production all three apps are served
   from one origin under different paths, so they share `localStorage`.
   Logging into one app then logs you into the others, and logging out of one
-  logs you out of all three.
+  logs you out of all three. This is why `RequireAdmin` checks the role: a
+  student's token can be present in the admin app's storage too.
 
 ## How admin data flows into the other apps
 
