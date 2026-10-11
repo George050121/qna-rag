@@ -5,10 +5,13 @@ import CoursesPage from './pages/CoursesPage';
 import RosterPage from './pages/RosterPage';
 import UsersPage from './pages/UsersPage';
 import UserDetailPage from './pages/UserDetailPage';
+import { isAdminToken } from './lib/auth';
 
 function RequireAdmin() {
-  const token = localStorage.getItem('token');
-  if (!token) return <Navigate to="/login" replace />;
+  // Checks the token's role, not just its presence: in production all three
+  // apps share one origin and one localStorage, so a student's token can be
+  // present here too.
+  if (!isAdminToken(localStorage.getItem('token'))) return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 

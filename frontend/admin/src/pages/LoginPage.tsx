@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
+import { isAdminToken } from '../lib/auth';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
@@ -18,6 +19,10 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const data = await api.post<{ access_token: string }>('/auth/login', { username, password });
+      if (!isAdminToken(data.access_token)) {
+        setError("This account doesn't have admin access.");
+        return;
+      }
       localStorage.setItem('token', data.access_token);
       navigate('/courses');
     } catch (err) {
