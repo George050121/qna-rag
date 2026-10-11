@@ -44,6 +44,26 @@ class PayloadTooLargeError(QnaError):
         )
 
 
+_REQUEST_PARTS = ("body", "query", "path", "header", "cookie")
+
+
+def validation_message(errors: list[dict]) -> str:
+    """
+    One human-readable line for a 422, e.g.
+    "password: String should have at least 8 characters".
+
+    All three frontends display the `message` field of an error response;
+    without it they could only show "HTTP 422", even though `detail` says
+    exactly which field failed and why.
+    """
+    parts = []
+    for err in errors:
+        field = ".".join(str(p) for p in err.get("loc", ()) if p not in _REQUEST_PARTS)
+        msg = err.get("msg", "Invalid value")
+        parts.append(f"{field}: {msg}" if field else msg)
+    return "; ".join(parts) or "Invalid request"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(QnaError)
     async def qna_error_handler(request: Request, exc: QnaError) -> JSONResponse:
@@ -69,7 +89,11 @@ def register_exception_handlers(app: FastAPI) -> None:
         logger.warning("validation_error", errors=errors, path=str(request.url))
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content={"error": "VALIDATION_ERROR", "detail": errors},
+            content={
+                "error": "VALIDATION_ERROR",
+                "message": validation_message(errors),
+                "detail": errors,
+            },
         )
 
     @app.exception_handler(Exception)
