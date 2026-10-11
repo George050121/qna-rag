@@ -1,0 +1,141 @@
+# `backend/app/services/`
+
+Business logic that sits between the routers and the database. Routers handle
+HTTP and permissions; services take an `AsyncSession` plus plain arguments,
+read and write models, and raise typed errors from `common/exceptions.py`
+(`NotFoundError`, `ConflictError`, …) instead of building HTTP responses.
+
+| File | Responsibility | Called from |
+|---|---|---|
+| `qa_service.py` | Categories, questions, posts, accepting answers, closing threads, response serialization | `routers/qa.py` |
+| `auth_service.py` | Password hashing, JWT creation and verification, user lookup, roster-based access sync | `routers/auth.py`, `common/dependencies.py`, `routers/admin.py`, `bootstrap.py` |
+| `roster_service.py` | Import a student roster (Canvas CSV or pre-mapped rows) into `course_rosters` | `routers/admin.py` |
+| `staff_service.py` | Import a staff CSV and grant `STAFF` access | `routers/admin.py` |
+| `bootstrap.py` | Create the first admin and keep the `grader` account in sync at startup | the lifespan hook in `main.py` |
+
+## Transactions: services flush, callers commit
+
+Services call `db.flush()` to send writes and get generated ids, but **never
+commit**. The router either calls `await db.commit()` itself, or relies on
+`get_db` in `app/database.py`, which commits when the request finishes
+without an error and rolls back if one is raised. A service that raises
+partway through therefore leaves nothing behind. `bootstrap.py` is the
+exception: it runs outside any request, so it opens its own session and
+commits.
+
+## `qa_service.py`: the Q&A board
+
+**Loading a thread.** `_get_question` loads a question with its author,
+categories and posts (with their authors and accepters) in one go, using
+`selectinload`, and always filters by **both** `question_id` and `course_id`.
+A question id from another course returns 404, never the other course's data.
+It uses `populate_existing=True`. Write functions load the question once to
+check its state and again to build the response, and without this the second
+load would return the stale `posts` list cached from the first.
+
+**Writes and their rules:**
+
+| Function | Rule enforced |
+|---|---|
+| `create_question` | Every `category_id` must belong to this course (404 lists the unknown ids) |
+| `create_post` | A `CLOSED` thread rejects new posts (409). `author_role` is passed in by the router from the caller's course role. |
+| `set_post_accepted` | Only `ANSWER` posts can be accepted (409). Accepting one un-accepts any other, so there is **at most one accepted answer per question**. Accepting does not close the thread. |
+| `close_question` / `reopen_question` | Closing an already-closed thread, or reopening an open one, is a 409. Closing records who and when; reopening clears both. |
+| `create_category` | Category names are unique within a course (409). |
+
+`list_questions` returns newest first and can filter by category, status and
+a keyword (`LIKE %q%` over title and body).
+
+**Serialization.** `serialize_question_summary`, `serialize_question_detail`
+and `serialize_post` turn models into the dicts the routers return.
+`author_summary` exposes only an author's `id` and display name, never their
+email. The display name falls back from `display_name` to `username` to
+`netid`, so **a user with no display name is shown by their netid**. That's
+the case for anyone who signed in by netid and was never on a staff CSV.
+
+## `auth_service.py`: identity and tokens
+
+- **Passwords:** bcrypt with 12 rounds via passlib.
+- **JWTs are RS256**, signed with `JWT_PRIVATE_KEY` and verified with
+  `JWT_PUBLIC_KEY` (both base64-encoded PEM in `.env`). A key that is missing
+  or can't be decoded is replaced by one from a throwaway in-memory pair, with
+  a logged warning, so every token becomes invalid on restart. Set both keys
+  or neither: if only one falls back, the private and public keys don't match
+  and every login fails.
+- **Three token types**, told apart by the `token_type` claim:
+
+  | Type | Lifetime | Used for |
+  |---|---|---|
+  | `access` | 2 hours | API calls. Also carries the global `role`, which the admin frontend reads. |
+  | `refresh` | 7 days | Getting a new access token. Sent as an HttpOnly cookie. |
+  | `temp` | 15 minutes | Handed out by netid and SSO login, then exchanged for a real pair. |
+
+- **Users:** `get_or_create_user_by_netid` (used by SSO and the dev netid
+  login) creates a `USER` on first login. `authenticate_local` checks
+  username and password for local accounts.
+- **`_sync_roster_course_access`** runs on every netid login. For each course
+  whose active roster lists the netid, it adds a `STUDENT` grant if the user
+  has no grant there yet. It only ever adds: taking someone off the roster
+  does not revoke access.
+
+## `roster_service.py`: student rosters
+
+Two entry points with the same upsert logic:
+
+- `process_roster_csv` reads a **Canvas gradebook export**. It needs the
+  `Student` (`"Last, First"`) and `SIS Login ID` (`"NETID@WISC.EDU"`) columns,
+  matched case-insensitively. It skips the "Points Possible" row and keeps
+  only the given name as the display name. The netid is the part of the SIS
+  login before `@`.
+- `process_roster_rows` takes rows the admin frontend has already mapped to
+  `netid`, `full_name` and `email`.
+
+Both upsert by `(course_id, netid)`, then **deactivate every active entry not
+in this upload**, so each upload replaces the roster. An upload with no valid
+rows deactivates nothing. They stop at 1,000 rows
+and return a `RosterUploadResult` with imported, updated and deactivated
+counts plus per-row errors. Bad rows are skipped, not fatal. Neither touches
+`users`; access is granted later, on login, by `auth_service`.
+
+## `staff_service.py`: staff lists
+
+`process_staff_csv` reads a CSV with `netid`, `full_name` and `email` (see
+`sample_rosters/sample_staff.csv`). Unlike the roster, **it takes effect
+immediately**: it creates the `User` if needed, then grants `STAFF` or
+upgrades an existing `STUDENT` grant. Staff don't have to log in first. It
+rejects duplicate netids within a file, stops at 200 rows and never removes
+existing staff.
+
+## `bootstrap.py`: startup accounts
+
+`bootstrap_admin()` runs once from the FastAPI lifespan hook:
+
+1. **First admin:** if `ADMIN_USERNAME` and `ADMIN_PASSWORD` are set and no
+   admin other than `grader` exists, it creates one. Once any admin exists,
+   these variables are ignored, so changing `ADMIN_PASSWORD` later does
+   nothing.
+2. **Grader account:** on **every** startup it makes sure an `ADMIN` user named
+   `grader` exists, with the bcrypt hash from `GRADER_PASSWORD_HASH`. Course
+   staff use this account to grade the deployment, so the hash must stay
+   unchanged.
+
+If the schema isn't there yet, or MySQL isn't reachable, it logs a warning and
+retries every 5 seconds instead of crashing, so startup simply waits for
+`alembic upgrade head`.
+
+## Where the RAG feature touches this directory
+
+- **Answering new questions:** `create_question` is the point where a new
+  question exists. The RAG pipeline (T5) runs after it: retrieve, check the
+  threshold, then post through `create_post` with `kind="ANSWER"` and the new
+  AI `author_role`. Calling `create_post` keeps the closed-thread check and
+  the normal serialization. Generation is slow on a CPU, so it should not
+  hold up the student's `POST /questions` response.
+- **Acceptance comes for free:** `set_post_accepted` works for any `ANSWER`
+  post. There should be no separate path for AI answers (T5).
+- **Historical Q&A ingestion (T4)** can reuse `_question_load_options()` and
+  `serialize_question_detail` to read closed or accepted threads.
+- **The AI system account** can be created in `bootstrap.py`, following the
+  `_ensure_grader` pattern.
+- **New services:** ingestion, chunking, embedding and retrieval belong here as
+  new modules, following the same rule: take a session, flush, don't commit.
