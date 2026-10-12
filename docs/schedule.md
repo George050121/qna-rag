@@ -14,8 +14,9 @@
 | GCP $50 credit claimed and redeemed by both members | T9 | both | 2026-10-12 |
 | READMEs for `backend/app/routers/`, `services/`, `models/` written and verified | T3 | jyu448 | 2026-10-11 |
 | READMEs for `backend/app/schemas/`, `common/` and `frontend/student/`, `staff/`, `admin/` written and verified | T3 | yding275 | 2026-10-11 |
-| `docs/design-rag.md` drafted from the Elephant session | T3 | both | 2026-10-13 |
-| `docs/design-rag.md` revised after the Goldfish test and merged to `main` | T3 | both | 2026-10-14 |
+| `docs/design-rag.md` drafted in the Elephant session | T3 | jyu448 | 2026-10-13 |
+| Goldfish test run on `docs/design-rag.md`, document revised, and the A/B decisions filled in | T3 | yding275 | 2026-10-14 |
+| `docs/design-rag.md` approved and merged to `main` | T3 | both | 2026-10-14 |
 | Chunk metadata schema and per-profile ChromaDB collection naming fixed in `docs/design-rag.md` | T3, T4, T5 | both | 2026-10-14 |
 | First deploy of the existing app: GCP VM, protected `production` branch and CI deploy stage working end to end | T9 | yding275 | 2026-10-15 |
 | Ollama, Infinity and ChromaDB running in Docker Compose | T5 | yding275 | 2026-10-16 |
