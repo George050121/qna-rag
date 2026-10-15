@@ -44,7 +44,10 @@ Checked against the code and found not to apply:
 - **Private or anonymous questions:** the board has none (`backend/app/models/qa.py`), so historical Q&A can't leak them.
 - **Editing questions or posts:** there are no edit or delete endpoints for questions or posts (`backend/app/routers/qa.py`). Only accept, close and reopen change a thread, and E.4 already re-indexes on those.
 
-**Superseded on 2026-10-15:** the rows above that define `generation` for `historical_qa` and add `resource_profile_state` no longer apply. The T4 owner chose the simpler re-sync the Goldfish test proposed, which drops both (C.6; Open items #4).
+**Superseded on 2026-10-15:** three rows above no longer apply. The T4 owner chose the simpler re-sync the Goldfish test proposed (C.6; Open items #4), which drops:
+- `generation` for `historical_qa`: there is no `generation` field. A thread's re-index replaces its entry by recorded ids (E.4).
+- `resource_profile_state`: the table is gone.
+- the extra MySQL read in D.6: the pipeline now reads only the profile, because there is no serving generation to look up.
 
 ## The problem
 
@@ -1755,6 +1758,18 @@ pair(thread):
 - `reopen_question`
 
 The re-index writes the thread's new pair into every **unfrozen** profile in the course, each embedded with its own model (C.2). It **deletes** the thread from those profiles if the thread no longer qualifies, for example after a reopen or an unaccept.
+
+**How the re-index replaces the entry: the same write-then-delete as re-sync (C.6).** Chunk ids are random (C.3), so the new pair's entry has the same `question_id` as the old one, and deleting "the thread" by `question_id` after writing would delete the new entry too. Per profile:
+
+```
+reindex(thread, profile):
+  old_ids = ids of the profile's entries where question_id = thread.id   (recorded BEFORE writing)
+  if the thread qualifies: write the new pair under a fresh random id
+                           (on failure: delete what was just written; keep the old entry)
+  delete old_ids
+```
+
+Re-index jobs go through the same one-at-a-time ingestion lock as other ingestion (D.5). Otherwise an accept followed quickly by a close would start two jobs that record the same `old_ids`, both write a new entry, and leave the thread in the profile twice. (Added 2026-10-15 from yding275's review; the old C.3 `generation` row used to cover this.)
 
 **The eval course is unaffected.** Every seeded thread has exactly one answer post (C.7), so each pair is the question and its only answer, and the eval profiles are frozen anyway (D.1).
 
