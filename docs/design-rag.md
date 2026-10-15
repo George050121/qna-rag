@@ -1,11 +1,48 @@
 # RAG Design Document
 
-> **Status: complete draft, ready for the Goldfish test (T3, Step 5).**
+> **Status: revised after the Goldfish test (T3, Step 5), 2026-10-14.** **Revision after the Goldfish test**, below, lists what changed and why.
 >
-> - **Sections A and B are open decisions** owned by the T5 owner. Each lists every option considered, ends with a recommendation, and has an empty **Decision** field.
-> - **Sections C–F are positions:** what we will build, with the alternatives we rejected and the tests behind them.
+> - **Sections A and B are decided** by the T5 owner (yding275). Each still lists every option considered.
+> - **Sections C–F are positions:** what we will build, with the alternatives we rejected and the tests behind them. **Open items for jyu448** (before F) lists what the Goldfish test left for the T4 owner.
 >
-> Two items are still marked "not yet tested": Text Fragments on `schedule.html` (C.5), and PDF `#page=N` in a normal browser window (C.4).
+> Not yet tested or verified: Text Fragments on `schedule.html` and in Firefox and Safari (C.5); PDF `#page=N` in a normal browser window (C.4); Ollama's timing field names and `seed` support (D.3, D.8); which input limit Infinity applies (C.7); `/proc/stat` on the VM (D.3); ChromaDB's collection-name rule for the pinned version (D.5); MiniLM's training length (C.7); memory use and generation time on 4 vCPUs (B.7, F.2).
+
+## Revision after the Goldfish test (2026-10-14)
+
+A fresh Claude Code session was given only this document and asked to explain it, list every gap and contradiction, and critique the plan (session log `ai_log/2026-10-14_22-49-50_dd5bb763.md`). The draft's own explanation held up: the session described the end-to-end flow correctly. Its findings, and what this revision changed:
+
+| Goldfish finding | Change | Where |
+|---|---|---|
+| The `/rag/compare` contract wasn't in the document, so a reader couldn't check it | Request and response quoted in full | D.6 |
+| Prompt format, k and generation parameters undefined; Ollama's small default context truncates long prompts silently | New subsection: one tag per resource type, the template, k = 5, `num_ctx`, `num_predict`, temperature, seed | D.8 |
+| Which chunks become citations, and what happens when the model says it can't answer | Every chunk given to the model is cited; auto-answering posts nothing when the answer is a refusal | D.8, E.3 |
+| `post_citations` had no `resource_id`, so C.6's "N AI answers cite this resource" couldn't be counted | `resource_id`, `question_id` and `profile_id` added | A.2 |
+| Chunk sizes counted in each profile's own tokenizer move the chunk boundaries, so the embedding comparison changed two axes | Sizes counted with one reference tokenizer (MiniLM's) in every profile | D.5 |
+| The `cpu_percent` window was contradictory and left out the embedding step | The window is the whole pipeline call, minus time waiting for the lock | D.3 |
+| `historical_qa` chunks have no `resources` row, so their `resource_id` and `generation` were undefined | `resource_id = -1`, `generation = 0`, exempt from the generation filter | C.3 |
+| The pipeline reads more from MySQL than D.6 said | Corrected; the lookup is counted in `retrieval_time_ms` | D.6 |
+| Manual model pulls conflict with the integration tests and risk 422s at grading | B.3 decided: an init container | B.3 |
+| No volume for stored files or tokenizers; one pointer for a zip of many files | `backend_files` and `hf_cache` volumes; a `resource_files` table | B.5, C.2 |
+| "Serving generation per profile" had no shape; which profiles a new resource goes into was unclear | `resource_profile_state` table; new resources go into every unfrozen profile | C.2 |
+| `rag_runs` had no in-progress state | `running`, committed before generation | E.1, E.2 |
+| The generation lock assumes one backend worker, but nothing required it | Stated as a requirement | D.3 |
+| The status line under-reported what is untested | Completed | top |
+| D.1 checklist step 1 offered two exclusive procedures | One procedure | D.1 |
+| Fetched URLs that rely on a query string would lose it | Query kept for fetched URLs | C.4 |
+| A missing or expired file cookie returned 404, which looks like a missing file | 401 page asking the user to sign in again | C.4 |
+| Zip limits had no numbers | 50 MB upload; 200 MB or 2,000 files unpacked | C.4 |
+| Auto-answering on by default in the eval course could contend with the harness | Disabled there | D.1, D.7 |
+| Infinity's behavior on over-long input is unknown | The backend truncates before sending | C.7 |
+| Closed threads without an accepted answer fed unverified student answers into historical Q&A | Staff answers only | E.4 |
+| SSRF, prompt injection, an unbounded task queue, CPU-heavy code on the event loop | New rules | C.4, D.8, E.1 |
+| Deployed citation links would point at `FRONTEND_URL`'s default, `localhost:8080`, and the harness's substring check wouldn't notice | Set on the VM; checklist step | C.4, D.1 |
+| The admin API can give any user a password or ADMIN, including the AI system user | Admin endpoints refuse to change it | A.1 |
+| Over-engineering: the read-only session in D.6, the generation scheme in C.6 | Read-only session moved to *Later*; the simpler re-sync raised with the T4 owner | D.6, Open items |
+| Memory and speed on 4 vCPUs unverified until late | Smoke test moved to Oct 16; `OLLAMA_MAX_LOADED_MODELS=1` from the start | B.7, F.2 |
+
+Checked against the code and found not to apply:
+- **Private or anonymous questions:** the board has none (`backend/app/models/qa.py`), so historical Q&A can't leak them.
+- **Editing questions or posts:** there are no edit or delete endpoints for questions or posts (`backend/app/routers/qa.py`). Only accept, close and reopen change a thread, and E.4 already re-indexes on those.
 
 ## The problem
 
@@ -25,9 +62,9 @@ Constraints that shape the design:
 |---|---|
 | The decisions in one page | **Decisions at a glance**, below |
 | What we build first, and what waits | **Scope: build now, later**, below |
-| How AI posts and the Compose services work (open decisions) | A, B |
+| How AI posts and the Compose services work (decided) | A, B |
 | How citations are stored and built, and what was tested | C |
-| Profiles, the compare endpoint, metrics and honest reporting | D (start with D.5) |
+| Profiles, the compare endpoint, metrics, the prompt and honest reporting | D (start with D.5) |
 | When the AI answers, and failure handling | E |
 | Every file touched, and the steps by milestone | F |
 
@@ -35,10 +72,11 @@ Constraints that shape the design:
 
 | Area | Decision | Where |
 |---|---|---|
-| How AI posts are represented | **Open** (T5 owner). Recommended: a new `AI` value for `author_role`, posting as a system user | A.1 |
-| Where post citations are stored | **Open.** Recommended: a separate `post_citations` table | A.2 |
-| How the AI label is shown | **Open.** Recommended: a role badge plus a short disclaimer | A.3 |
-| Compose services | **Open.** Recommended: always on, one Infinity container per model, models pulled by hand, the backend calls each service, no hard startup dependency | B |
+| How AI posts are represented | A new `AI` value for `author_role`, posting as a system user that admins can't modify | A.1 |
+| Where post citations are stored | A `post_citations` table, with `resource_id` for counting | A.2 |
+| How the AI label is shown | A role badge, a disclaimer that changes once staff accept, citations as links | A.3 |
+| Compose services | Always on (the 1.5B embedding container behind a dev-only profile), one Infinity container per model, models pulled by an init container, the backend calls each service, no hard startup dependency | B |
+| Prompt and generation | One tag per resource type, k = 5, `num_ctx` 4096, `num_predict` 384, temperature 0; every chunk given to the model is cited; refusals aren't posted | D.8 |
 | Where chunks and their locations live | ChromaDB metadata in one collection per (course, profile); raw location fields; the link is built at answer time | C.2, C.3 |
 | Text Fragments | Each term stays inside one block; the browser's first match must be ours, checked at ingestion against all page text; fallback ladder ending in "no fragment" (tested in Chrome) | C.5 |
 | Uploaded files | Staff enter a `source_base` and see every file's link path before ingesting; zips cleaned up; files served back by the backend behind a course-scoped cookie | C.4 |
@@ -48,7 +86,7 @@ Constraints that shape the design:
 | Eval reproducibility | The eval course's profiles are frozen; nothing else happens in that course; the report is generated on the VM | D.1 |
 | `retrieved_chunks` | Only chunks at or above the threshold; `matched` is true when there's at least one | D.2 |
 | Metrics | CPU for the whole Docker host; generation time from Ollama's own timings; wait and model load reported separately; never `null` | D.3 |
-| `/rag/compare` | Read-only by four layers: a pipeline that can't write, read-only vector access, a separate read-only database session, and a test | D.6 |
+| `/rag/compare` | Contract quoted in full. Read-only through a pipeline that can't write, read-only vector access and a test (a read-only database session later) | D.6 |
 | Live auto-answering | Per-course settings defaulting to the `configs.json` baseline; the same pipeline as compare; at most one AI answer per question; failures leave the question for a human | D.7, E |
 | Reporting | The harness's numbers unchanged, with their limits stated (11/13 ceiling); q12–q13 checked by our own script | D.4 |
 
@@ -64,6 +102,7 @@ Everything in sections C–F is a position, but not all of it has to exist by th
 | GitLab link for cloned files (C.4) | Not built | A secondary "view on GitLab" link |
 | `contended` metric (D.3) | Not built; `queue_wait_ms` and `model_load_ms` show contention | `contended` |
 | Auto-answer recovery (E.5) | A lost or failed run leaves the question for a human | A startup sweep for recent questions, and one retry |
+| Read-only database session for compare (D.6) | Not built; three other layers and a test guard the dry run | Layer 3 |
 
 **Must be built now**, because a requirement or the harness depends on it:
 - `source_base` with the upload preview
@@ -76,7 +115,7 @@ Everything in sections C–F is a position, but not all of it has to exist by th
 - logging the full top-k
 - the D.4 reporting rules
 
-## Open decisions in sections A and B
+## Decisions in sections A and B (decided 2026-10-14)
 
 | Topic | Decision | Options covered |
 |---|---|---|
@@ -245,9 +284,11 @@ The options are labeled R1–R5 (R for author **r**epresentation), so they can't
 - R2 meets the same requirements but spreads null handling through the serializer, the schema and both frontends.
 - R3, R4 and R5 each conflict with T3 or T5 wording quoted above.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: R1.** The enum value is `AI`. `_ensure_ai_user()` in bootstrap creates the system user and finds it by a fixed UUID constant: display name "AI Assistant", global role `USER`, no password hash, no netid, no course access.
 
-**Decided by / date:** _(blank)_
+**Protection, added after the Goldfish test.** `PUT /api/admin/users/{id}` can set any user's password and global role, and `DELETE` removes any non-admin. For the AI system user both return 409 ("system account"), so it can never sign in or gain permissions. The admin users list marks it as a system account. It needs no course access: posts store `author_role` at posting time, and serializing a post only reads the author's id and display name.
+
+**Decided by / date:** yding275, 2026-10-14
 
 ### A.2 Where a post's citations are stored
 
@@ -294,7 +335,7 @@ All four options need the citation URL computed when the answer is written. A po
 #### Option S3: a separate `post_citations` table
 
 **How it works here**
-- **Model and migration:** a `PostCitation` model in `models/qa.py` with `id`, `post_id` (foreign key with cascade delete), `ordinal`, `resource_type`, `label`, `url`, `similarity`, and `Post.citations` as a relationship ordered by `ordinal`.
+- **Model and migration:** a `PostCitation` model in `models/qa.py` with `id`, `post_id` (foreign key with cascade delete), `ordinal`, `resource_type`, `resource_id`, `question_id`, `profile_id`, `label`, `url`, `similarity`, and `Post.citations` as a relationship ordered by `ordinal` (see the decision below for the three id columns).
   - Autogenerated migration; export the model from `models/__init__.py` and add it to the import list in `migrations/env.py`.
 - **Backend:** add `selectinload(Question.posts).selectinload(Post.citations)` to `_question_load_options`, a `citations` key in `serialize_post`, and a `CitationResponse` in `schemas/qa.py`.
 - **Frontend:** same as S2.
@@ -337,11 +378,17 @@ All four options need the citation URL computed when the answer is written. A po
 > - S2: MySQL JSON functions, or a `resource_id` duplicated into its own column.
 > - S1 and S4: no practical way to count.
 >
-> This is information for the decision, not a decision.
+> Resolved in the decision below: S3 with a `resource_id` column.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: S3, with three id columns the draft's column list was missing.** The Goldfish test pointed out that without them C.6's count can't be a plain query.
 
-**Decided by / date:** _(blank)_
+| Column | Meaning |
+|---|---|
+| `resource_id` | Nullable foreign key to `resources`, `ON DELETE SET NULL`; null for historical Q&A. Indexed, so C.6's count is `COUNT(DISTINCT post_id) … WHERE resource_id = ?`. |
+| `question_id` | Nullable; the cited thread, for historical Q&A |
+| `profile_id` | The ingestion profile the answer was retrieved from |
+
+**Decided by / date:** yding275, 2026-10-14
 
 ### A.3 How the AI label is shown in the student and staff apps
 
@@ -399,9 +446,13 @@ Whatever is chosen has to be done in **both** `frontend/student/src/pages/Questi
 - L1 is a clear, accessible text label with the smallest change.
 - L2 produces contradicting labels and puts the label in the content.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: L1. L3 can come with T8's theme tokens; no question-list indicator for now.** Details settled after the Goldfish test:
+- The badge reads "AI-generated" in both apps.
+- While the answer isn't accepted, the disclaimer reads "Generated automatically from course materials. It may be wrong; check the sources." Once staff accept it, the line changes to "Checked by course staff.", so the post never says both "may be wrong" and "verified".
+- Citations are listed under the body as links named by their `label`. Similarity scores are shown in the staff app only.
+- Each app rewrites a historical Q&A citation's `/student/` path to its own base path when it renders it, so a staff member stays in the staff app.
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ---
 
@@ -434,9 +485,12 @@ Whatever is chosen has to be done in **both** `frontend/student/src/pages/Questi
 - The deployed VM is what gets graded (T6 reproduction, T9 reachability). B1a makes the VM's setup identical to what we run every day.
 - B1b and B1c make dev lighter, but they create a second way to run the stack that the deploy step, the conftest and T7's tests would all have to handle.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: B1a, except that `infinity-gte` runs under a Compose profile in dev.** The Goldfish test pointed out that with B1a every automatic `up` from the integration tests' conftest would also download and load the 1.5B model.
+- `ollama`, `ollama-init` (B.3), `chromadb` and `infinity-minilm` are always on in `docker-compose.yml`.
+- `infinity-gte` has `profiles: [embedding-alt]` in the dev file only. Start it with `docker compose --profile embedding-alt up` when working on the embedding comparison. A dev profile that uses gte-Qwen2 while that container is stopped fails like any unreachable service (B.5, D-b).
+- `docker-compose.prod.yml` lists every service with no profile, so the VM always runs all of them.
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ### B.2 Infinity: one container or one per model
 
@@ -452,9 +506,11 @@ Infinity must serve at least MiniLM (baseline, about 22M parameters) and `gte-Qw
 - The baseline model is what answers students. Isolating it from the 1.5B model is worth one extra service and a small config map, since the 1.5B model is the one most likely to run out of memory (deployment Part 7: "by far the largest").
 - B2b also makes per-service memory limits (B.7) meaningful.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: B2b.** Services `infinity-minilm` and `infinity-gte`, and an `INFINITY_ENDPOINTS` setting mapping model id to URL. Two additions from the Goldfish test:
+- **One cache volume per container.** Two containers downloading into one cache at the same time can collide.
+- **`restart: unless-stopped` on every AI service**, so a container killed for memory comes back on its own. Without it, the isolation B2b buys lasts only until the first crash.
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ### B.3 How Ollama models get pulled
 
@@ -473,9 +529,12 @@ Infinity downloads the models named in its startup arguments from Hugging Face o
 - B3b gives the same result as B3c without modifying the Ollama container.
 - B3d's image size is a poor trade for this project's CI pipeline.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: B3b, an init container.** The Goldfish test called B3a the weakest recommendation: the grading re-run needs both `qwen2.5:1.5b` and `qwen2.5:3b` on the VM, one forgotten manual step turns a whole comparison into 422s, and the integration tests need a model that nobody pulls by hand.
+- `ollama-init` waits for `ollama` to be healthy, pulls every model in `OLLAMA_MODELS` and exits. A model already in the volume is skipped quickly, so it costs little on later starts.
+- `OLLAMA_MODELS` lists the generation models in `eval/configs.json` (`qwen2.5:1.5b qwen2.5:3b`). It's kept in sync by hand, and the D.1 checklist compares `ollama list` with it.
+- `/rag/compare` still never pulls (T6).
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ### B.4 How the services are wired together
 
@@ -490,9 +549,9 @@ Infinity downloads the models named in its startup arguments from Hugging Face o
 - It is the only option that breaks no requirement and reports the T6 metrics accurately.
 - Calling the embedding step ourselves is also what guarantees that queries use the same model as ingestion.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: B4a.**
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ### B.5 Volumes, health checks and `depends_on`
 
@@ -505,6 +564,8 @@ There's no real choice about whether to have volumes: deployment Part 7 requires
 | `ollama_models` | `ollama` (and `ollama-init`, if B3b) | Pulled generation models | Every recreate of the container deletes the models, and `/rag/compare` returns 4xx until they're pulled again |
 | `infinity_cache` (one shared, or one per container under B2b) | each Infinity container | Downloaded Hugging Face model files | Every recreate downloads several GB again, and startup takes much longer |
 | `chroma_data` | `chromadb` | All ingested collections, for every profile | Every recreate deletes everything ingested, including the T6 profiles the grading re-run queries |
+| `backend_files` | `backend` | Uploaded originals and cloned repository files (C.2) | Every redeploy deletes them: every file citation returns 404, and nothing can be re-ingested from the originals |
+| `hf_cache` | `backend`, with `HF_HOME` pointing at it | The embedding models' tokenizers, used to count tokens (C.7, D.5) | Every restart downloads them again, and the backend needs Hugging Face access to start |
 
 #### Health checks
 
@@ -533,9 +594,9 @@ Options for health checks: **(i) add them to all three**, or **(ii) add none**. 
 - The health checks are for visibility (`docker compose ps`, debugging on the VM), not for holding up the backend.
 - The Q&A board must not go down because a model is still loading. That matters most on the VM at grading time.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: as recommended**, with the two backend volumes the Goldfish test found missing (`backend_files`, `hf_cache`). The D.1 checklist also waits until `docker compose ps` shows every service healthy before the harness runs. Otherwise a run right after a deploy, while Infinity is still loading, gets a string of 503s.
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ### B.6 Ports and image versions
 
@@ -550,9 +611,9 @@ Options for health checks: **(i) add them to all three**, or **(ii) add none**. 
 - Prod: publish nothing.
 - Pin every image tag, and pin the ChromaDB client to match its server.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: as recommended.** Also pin each Hugging Face model to a revision in Infinity's startup arguments, and record each Ollama model's digest from `ollama list` in the README, because a tag can be pushed again with different weights.
 
-**Decided by / date:** _(blank)_
+**Decided by / date:** yding275, 2026-10-14
 
 ### B.7 Memory limits on the CPU-only VM
 
@@ -572,9 +633,14 @@ These figures are our estimates. Check them against the model cards and the actu
 
 - Limits based on guesses tend to cause the outages they're meant to prevent. Measure first, then set them.
 
-**Decision:** _(to be filled in by the T5 owner)_
+**Decision: B7a for `mem_limit`, but three Ollama settings from the start**, because they cost nothing:
+- `OLLAMA_MAX_LOADED_MODELS=1`: only one generation model in memory. Otherwise a harness run that alternates between 1.5b and 3b can hold both and run out of memory during the graded run.
+- `OLLAMA_NUM_PARALLEL=1` (D.3).
+- `OLLAMA_KEEP_ALIVE=30m`, so the baseline model isn't unloaded between harness questions.
 
-**Decided by / date:** _(blank)_
+Memory is measured on Oct 16 with the smoke test in F.2, not at the first full harness run. Any `mem_limit` values follow from that measurement.
+
+**Decided by / date:** yding275, 2026-10-14
 
 ---
 
@@ -600,9 +666,11 @@ This section is a **position**: what we will build, plus the alternatives we rej
 
 | Store | Holds | Why |
 |---|---|---|
-| MySQL `resources` (new) | One row per registered source: `course_id`, `resource_type`, `source_base` (see C.4), how it was provided (URL or upload), sync status, last-synced commit or hash, and the chunk generation each profile currently serves (C.6). The files the resource currently serves (uploaded originals and cloned files) are kept, so they can be served back (C.4) and re-ingested (D.1). *Later:* keep every generation's files (C.4). | Staff manage resources, so MySQL is the record of what exists. It survives a lost ChromaDB volume, which can then be re-ingested from it. |
+| MySQL `resources` (new) | One row per registered source: `course_id`, `resource_type`, `source_base` (see C.4), how it was provided (URL or upload), sync status, last-synced commit or hash. Two more tables: **`resource_profile_state`** (`resource_id`, `profile_id`, `serving_generation`): the chunk generation each profile currently serves (C.6). **`resource_files`** (`resource_id`, `generation`, `rel_path`, storage key, content hash): one row per stored file, since a zip or a repository has many. The files themselves (uploaded originals and cloned files) live in the `backend_files` volume (B.5), so they can be served back (C.4) and re-ingested (D.1). *Later:* keep every generation's files (C.4). | Staff manage resources, so MySQL is the record of what exists. It survives a lost ChromaDB volume, which can then be re-ingested from it. |
 | ChromaDB metadata, one collection per (course, ingestion profile) | Each chunk's text, embedding and the location fields in C.3 | Each profile already has its own copy of the chunks (T4). A MySQL mirror of every chunk would be another copy per profile to keep in sync on every re-sync. |
 | MySQL, per AI post (decision A.2) | A frozen copy of the citations a post showed | Re-sync deletes and rebuilds chunks, so a post can't depend on a chunk id staying valid. |
+
+**New resources go into every unfrozen profile in the course.** Registering or uploading a resource ingests it into all of them, so profiles don't silently drift apart. (Added after the Goldfish test, which asked whether a new resource reached only the live profile.)
 
 **Position: store the raw location fields, not the finished URL. Build the URL with one function (C.4) when the answer is written.**
 
@@ -644,12 +712,12 @@ ChromaDB metadata values must be scalars (string, number or boolean), so every f
 
 | Field | Type | Used by | Meaning |
 |---|---|---|---|
-| `resource_id` | int | all | Points back to the `resources` row |
+| `resource_id` | int | all | Points back to the `resources` row. `-1` for `historical_qa`, which has no `resources` row. |
 | `resource_type` | str | all | `syllabus`, `schedule`, `repo_markdown`, `repo_pdf` or `historical_qa`. Also used for the structural tags in the prompt (T5). |
 | `section_path` | str | all | For example `Graded Component Details > Late Policy — Slip Days`. Used as the citation's label and in the prompt tags. |
 | `chunk_index` | int | all | Order of the chunk within its resource |
 | `content_hash` | str | all | Hash of the chunk text, so re-sync can skip unchanged chunks |
-| `generation` | int | all | Which ingestion run of the resource produced this chunk. Queries only return chunks from the generation the resource currently serves (C.6). |
+| `generation` | int | all | Which ingestion run of the resource produced this chunk. Queries only return chunks from the generation the resource currently serves (C.6). Always `0` for `historical_qa`, which the query filter exempts: a thread's re-index replaces its entries directly (E.4). |
 | `frag_prefix`, `frag_start`, `frag_end`, `frag_suffix` | str | syllabus, schedule | The Text Fragment terms chosen by C.5, stored decoded (unencoded). Empty strings where not used. |
 | `frag_status` | str | syllabus, schedule | `exact` (the fragment covers the whole chunk), `trimmed` (the start moved one block later; see C.5 step 3) or `none` (no reliable fragment; link to the page) |
 | `frag_note` | str | syllabus, schedule | Why the status is `trimmed` or `none`, for debugging |
@@ -677,11 +745,11 @@ The ChromaDB collection already tells you the course and ingestion profile, so n
 
 #### `source_base` and `rel_path`
 
-Every resource has a `source_base`: the canonical location of the document (or, for a zip or a repository, of the folder). It has no fragment, query or trailing slash.
+Every resource has a `source_base`: the canonical location of the document (or, for a zip or a repository, of the folder). It never has a fragment. A fetched URL keeps its query string, since some pages depend on one; an uploaded resource's `source_base` has no query and no trailing slash (validation below).
 
 | Resource | `source_base` | Who sets it |
 |---|---|---|
-| Fetched page | The URL | The system; staff can't edit it |
+| Fetched page | The URL, without a fragment | The system; staff can't edit it |
 | Cloned repository | The repository's path on GitLab, e.g. `cs639/p2-buzzer` | The system |
 | Uploaded single file | The path the file stands for, e.g. `eval/sample_data/web/syllabus.html` | Staff, at upload time; prefilled with the file's name |
 | Uploaded zip | The folder the zip stands for, e.g. `eval/sample_data/repo` | Staff, at upload time; prefilled with the zip's name without `.zip` |
@@ -709,7 +777,7 @@ For a file in a repository or zip, `rel_path` is its path inside the repository,
 2. **Remove a single shared top folder.** If every remaining entry sits under one top-level folder, remove it. All three layouts then give `lecture-10/slides.pdf`, and with `source_base = eval/sample_data/repo` the link path is `eval/sample_data/repo/lecture-10/slides.pdf`. Without this rule, a Finder zip produces `…/repo/repo/…` and never matches. A "keep the top folder" checkbox covers the rare zip where that folder matters, and the preview shows the result either way.
 3. **Reject unsafe or oversized archives:**
    - entries with `..`, absolute paths, or symlinks
-   - more than a set total uncompressed size or number of files
+   - an upload over 50 MB (`read_upload_capped` with a larger `max_bytes`), or more than 200 MB or 2,000 files once unpacked
    - only `.md` and `.pdf` files are ingested, as T4 specifies. Anything else is listed as skipped.
 
 #### The link builder
@@ -747,6 +815,7 @@ Notes:
 
   **Later:** put the generation in the URL (`…/api/files/{course_id}/{resource_id}/g{generation}/…`) and keep each old generation's files, so old citations keep showing exactly what they cited. Both changes have to come together. Putting the generation in the URL without keeping old files would make every old link 404 after a re-sync.
 - ***Later:* the GitLab secondary link.** Its formats are not yet checked: `?plain=1#L…` for markdown, and how GitLab serves a PDF.
+- **`app_base` is the `FRONTEND_URL` setting:** the one origin nginx serves both the API and the three apps from. **It must be set to the deployment's URL in the VM's `.env`** (D.1 checklist). The template's default, `http://localhost:8080`, would make every deployed link point at localhost, and the harness wouldn't notice, because its substring check passes either way.
 
 **The resulting links for the T6 sample data:**
 
@@ -767,7 +836,9 @@ Each `expected_source` in `eval/ground_truth.json` (the two web pages, three mar
 **Authentication: a cookie scoped to this endpoint.** A citation is an ordinary link, so clicking it sends no `Authorization` header. The access token lives in `localStorage` and only goes out as a Bearer header from `api.ts`. Today the only cookie set is the refresh cookie, scoped to `/api/auth` (`routers/auth.py`). So without a change, every file link a student clicks returns 401.
 
 - **When it's set:** password login, temp-token exchange (`/auth/exchange-temp`) and `/auth/refresh` also set a `file_session` cookie: the access token, `HttpOnly`, `SameSite=Lax`, `Secure` outside development, **`Path=/api/files`**, with the access token's 2-hour lifetime. Logout clears it.
-- **How it's checked:** a dedicated dependency on the file route reads only this cookie, then applies the same course rule as `require_course_member`: an access grant for the course, or global ADMIN. Anyone else gets 404.
+- **How it's checked:** a dedicated dependency on the file route reads only this cookie, then applies the same course rule as `require_course_member`: an access grant for the course, or global ADMIN.
+  - **No cookie, or an expired one:** a 401 with a short HTML page saying to sign in again. A 404 would look like a missing file. Users already signed in when this ships have no cookie until they sign in again.
+  - **Signed in, but no access to the course:** 404, as elsewhere in the API.
 - **Why `Path=/api/files`:** the browser sends the cookie only to this read-only route, so it adds no CSRF exposure to any endpoint that changes data. The existing `access_token` cookie that `get_current_user` already reads would turn on cookie authentication for **every** `/api` route, so it isn't reused.
 - **Same expiry as the rest of the app:** the frontends never refresh the token (frontend READMEs), so after 2 hours a file link fails just as the rest of the app does, until the user signs in again.
 
@@ -785,9 +856,17 @@ Each `expected_source` in `eval/ground_truth.json` (the two web pages, three mar
   - **Still to test in a normal (not headless) browser window:** headless Chrome rendered a served PDF as a blank page with and without the header, so neither `#page=N` nor the sandbox risk could be checked. Serve `slides.pdf` locally, open `…/slides.pdf#page=6` in Chrome, Firefox and Safari, and repeat with the sandbox header.
 - **Why markdown gets a generated viewer:** a raw `.md` file would display as plain text with no line anchors. T4 asks for "a line range for markdown". The generated page gives one for uploads and clones alike, without running any script.
 
+#### Fetching URLs safely
+
+Added after the Goldfish test. Fetching and cloning run inside the backend container, on the same network as ChromaDB and Ollama, which have no authentication, and on a cloud VM that has a metadata endpoint. So every registered URL is checked before it's fetched:
+- the scheme is `http` or `https`
+- the host name is resolved, and every address must be public: no loopback, private, link-local (which includes the cloud metadata address) or Docker-internal addresses, and no bare service names such as `chromadb`
+- redirects are followed by hand, and each hop is checked the same way
+- a response over the upload size limit is cut off
+
 #### Historical Q&A links
 
-The selected course is stored in `localStorage`, not in the URL (`CourseContext.tsx`). A thread link would therefore open in whichever course the reader last chose. `CourseProvider` must read a `?course=` query parameter when the page loads, in both apps.
+The selected course is stored in `localStorage`, not in the URL (`CourseContext.tsx`). A thread link would therefore open in whichever course the reader last chose. `CourseProvider` must read a `?course=` query parameter when the page loads, in both apps. Each app also rewrites the link's `/student/` prefix to its own base path when it renders a citation (A.3).
 
 #### Alternatives we rejected
 
@@ -998,7 +1077,7 @@ retrieval (historical_qa entries): merge hits by question_id, keep the highest s
 
 #### Not yet checked
 
-- **What limit Infinity applies.** `sentence_bert_config.json` says 256, but the base model's `config.json` allows 512 positions. Infinity may follow either one. Check by embedding a roughly 300-token input once Infinity runs, and record the result here.
+- **What limit Infinity applies.** `sentence_bert_config.json` says 256, but the base model's `config.json` allows 512 positions. Infinity may follow either one, and may cut long input or return an error. **After the Goldfish test, this no longer matters for correctness:** the backend truncates every input to the profile's `max_embed_tokens`, counted with that model's own tokenizer, before sending it. Still record which limit Infinity applies by default, by embedding a roughly 300-token input once it runs.
 - **Window sizes come from each profile's own model.** gte-Qwen2 has a different tokenizer and a much larger limit, and some models also add a document prefix, which uses tokens.
 - **MiniLM may work best on text of up to 128 tokens.** We believe it was trained on sequences of up to 128 tokens but haven't checked its model card. 11 of the 16 seeded pairs are longer than 128, so their retrieval could be weaker even with nothing cut off. The T6 chunking comparison would show it.
 
@@ -1029,6 +1108,7 @@ This section covers the configuration surface. It's a position, like section C, 
 - **D.5:** what an ingestion profile contains, and how profiles map to ChromaDB collections
 - **D.6:** how `/rag/compare` validates a request and guarantees it writes nothing
 - **D.7:** which settings live auto-answering uses
+- **D.8:** how the prompt is built, and the generation parameters
 - **D.1:** frozen profiles and the eval course
 - **D.2:** what `retrieved_chunks` returns, and how the threshold is measured
 - **D.3:** what the metrics measure
@@ -1084,10 +1164,13 @@ What can actually change an eval profile:
 
 #### VM checklist that keeps the report reproducible
 
-1. **Get matching course ids.** On a fresh database, run `seed_demo.py` **once**, before creating any other course, so the eval course gets the same id as locally. Simpler still: set `course_id` in `configs.json` to whatever id the VM assigns, and generate the committed report against the VM.
-2. **Upload `eval/sample_data/`** into that course under every profile `configs.json` names (deployment Part 8, step 2).
-3. **Freeze those profiles**, then run the harness and commit `eval/report.json` and `eval/report.md`.
-4. **Keep demos out of the eval course.** Use another course, and tell the grader the same in the README.
+1. **Set `FRONTEND_URL`** in the VM's `.env` to the deployment's URL (C.4).
+2. **Get the eval course id.** On the fresh VM database, run `seed_demo.py` **once**, before creating any other course. Confirm the AI-Assisted Software Development course's id with `GET /api/courses/mine`, and commit that id as `course_id` in `configs.json`. (If a local database gives that course a different id, local harness runs use an uncommitted local edit of `configs.json`.)
+3. **Check the services:** `docker compose ps` shows every service healthy (B.5), and `ollama list` includes every model in `OLLAMA_MODELS` (B.3).
+4. **Upload `eval/sample_data/`** into that course under every profile `configs.json` names (deployment Part 8, step 2).
+5. **Turn auto-answering off in the eval course** (`course_rag_settings.enabled = false`, D.7), so nothing there contends with the harness for the generation lock.
+6. **Freeze those profiles**, then run the harness and commit `eval/report.json` and `eval/report.md`.
+7. **Keep demos out of the eval course.** Use another course, and tell the grader the same in the README.
 
 #### What freezing can't fix
 
@@ -1212,6 +1295,7 @@ How the harness uses `metrics` (`eval/compare_harness.py`):
 **Position: the backend allows one Ollama generation at a time.** All generation calls, from auto-answering and from `/rag/compare`, go through a single lock in the backend process, and Ollama runs with `OLLAMA_NUM_PARALLEL=1`.
 - **Why one at a time:** on a CPU-only machine, two generations running at once are each slower than running them one after the other.
 - **Why a lock in the backend:** it keeps generations from distorting each other's measured time and CPU.
+- **This requires a single backend worker.** The lock lives in one process, so the backend runs uvicorn without `--workers`, in dev and in `docker-compose.prod.yml`. More workers would need a lock shared between processes, for example in Redis.
 
 As a result, a compare request can wait behind an auto-answer. That waiting is only one of several things that could inflate the times:
 
@@ -1231,7 +1315,7 @@ As a result, a compare request can wait behind an auto-answer. That waiting is o
   - `output_tokens`: Ollama's `eval_count`.
   - *Later:* `contended`, true if any other pipeline call or ingestion ran during the request window. Until then, `queue_wait_ms > 0` is the signal.
 - **`output_tokens` lets you compare tokens per second.** Without it, a prompt or model that writes longer answers would look slower when it's only writing more.
-- **The `cpu_percent` window starts after the lock is acquired**, so it never covers another request's generation.
+- **The `cpu_percent` window is the whole pipeline call, minus the time spent waiting for the lock.** `/proc/stat` is read at the start, when the lock is requested, when it's acquired and at the end. `cpu_percent` is busy time over total time across the two active intervals. So it includes the embedding step, which is where the embedding comparison differs, and never covers another request's generation. An unmatched request never takes the lock, so its window is just embedding and retrieval. (The draft started the window at the lock, which the Goldfish test pointed out left the embedding step out.)
 - **`embedding_time_ms` and `retrieval_time_ms`** are the wall-clock times of the Infinity call and the ChromaDB query. They don't go through the generation lock. 
 - **Prevention matters more than correction.** During a harness run, the eval course gets no auto-answers (no demos there, per D.1), and its profiles are frozen. The expected result is `queue_wait_ms = 0` on every row. Those fields let the report prove this instead of assuming it.
 - **Not yet verified:** Ollama isn't installed on the development machine, so the field names `prompt_eval_duration`, `eval_duration`, `load_duration` and `eval_count` (from Ollama's API documentation, durations in nanoseconds) still need checking against a running Ollama.
@@ -1285,6 +1369,8 @@ The harness is staff-provided and must run unmodified (T6: "Grading re-runs the 
 - **The threshold-0.0 diagnostic run** has 0% no-match accuracy by construction (D.2).
 - **Answer text can vary slightly between runs** even with frozen profiles, because generation isn't fully deterministic (D.1).
 - **The comparison is one factor at a time,** so it says nothing about interactions between axes (T6 asks for this to be stated plainly).
+- **`cpu_percent` may sit near 100% for every configuration,** because Ollama uses every core while it generates. If it does, say so, and compare `generation_time_ms` and `output_tokens` instead.
+- **Ollama may reuse a cached prompt prefix** between calls with the same system prompt, which lowers `prompt_eval_duration` depending on run order. Report `prompt_eval_count` alongside it as an extra metrics key, so a cache hit is visible.
 
 #### Alternatives we rejected
 
@@ -1337,13 +1423,17 @@ chunking = {
 fallback = { kind: "sliding_window", size, overlap }
          | { kind: "semantic", unit, similarity_threshold, max_size,
              overflow: { size, overlap } }     # sliding window for a span that exceeds max_size
-sizes are counted in tokens of the profile's own embedding model
+sizes are counted in tokens of ONE reference tokenizer (MiniLM's), in every profile
 ```
+
+**Why one reference tokenizer.** The draft counted sizes in each profile's own tokenizer. The Goldfish test pointed out that `embedding-alt` would then cut different chunks from the same `size`, so the embedding comparison would change chunking too, and stop being one-factor. Counting in MiniLM's tokens gives `sliding-window` and `embedding-alt` identical chunks. Each chunk is then also checked against the profile model's own `max_embed_tokens` with that model's tokenizer, and truncated (with a warning) if it doesn't fit. That can't happen for gte-Qwen2, whose limit is far larger.
+
+**Baseline values:** `sliding-window` uses `size` 200 and `overlap` 40, under MiniLM's 256-token limit with room for the 2 special tokens. The `type-tailored` values are an open item for jyu448.
 
 **Validation when a profile is created:**
 - the name is unique in the course
 - the model is one the backend can reach
-- every `size` and `max_size` is at most `max_embed_tokens` minus the document prefix's tokens
+- every `size` and `max_size` is at most `max_embed_tokens` minus the document prefix's tokens, counted with the reference tokenizer
 
 **After the first ingestion, settings can't be edited.** A different configuration means a new profile ("copy this profile's settings under a new name").
 
@@ -1375,6 +1465,38 @@ sizes are counted in tokens of the profile's own embedding model
 
 **T6:** the endpoint is "staff/admin-only (reuse your existing staff auth)". It is "a **dry run**: it must not create any `Question` or `Post` row", and "nothing about a compare call may be persisted to the board". The profile "must already exist; this endpoint never triggers ingestion itself". If the generation model isn't pulled, it must "respond with a 4xx error instead of silently falling back".
 
+**The contract, as T6 fixes it** (quoted, so this document can be checked on its own):
+
+Request body:
+```json
+{
+  "question": "free-text question — not necessarily tied to any existing Question in the board",
+  "ingestion_profile": "baseline",
+  "similarity_threshold": 0.75,
+  "system_prompt": "Only use the information provided in the tagged context to answer questions. If the context does not contain enough information to answer, say so rather than guessing.",
+  "generation_model": "qwen2.5:1.5b"
+}
+```
+
+Response body:
+```json
+{
+  "matched": true,
+  "retrieved_chunks": [
+    {"resource_type": "syllabus", "source_url": "...", "similarity_score": 0.83, "text": "..."}
+  ],
+  "answer": "string, or null if matched is false",
+  "metrics": {
+    "embedding_time_ms": 120,
+    "retrieval_time_ms": 15,
+    "generation_time_ms": 900,
+    "cpu_percent": 45.2
+  }
+}
+```
+
+The harness (`eval/compare_harness.py`) reads `eval/configs.json`: a `course_id`, a `baseline` with those four request fields, and a list of `comparisons`, each overriding exactly one field. `eval/configs.example.json` has six: `type-tailored` chunking, the `embedding-alt` profile, threshold 0.85, two alternative system prompts, and `qwen2.5:3b`.
+
 Pseudocode:
 
 ```
@@ -1396,7 +1518,8 @@ POST /api/courses/{course_id}/rag/compare     (require_course_staff: course staf
 3. **The database refuses writes.** The pipeline's database reads run in a **separate session**, opened just for this call, whose first statement is `START TRANSACTION READ ONLY`. Any accidental write then raises an error instead of being committed.
    - **Why a separate session, not the request's.** The request's `get_db` session is shared by every dependency in the request, because FastAPI caches a dependency once per request. `require_course_staff` has already queried through it, through `get_current_user` and, for non-admins, `require_course_member`. So a normal transaction is already running when the handler starts. MySQL won't change a running transaction's characteristics: `SET TRANSACTION READ ONLY` only applies to the *next* transaction, and changing it mid-transaction is an error. A separate session also isn't touched by `get_db`, which commits whatever was added to the request's session when the request ends (`app/database.py`).
    - **Rejected:** rolling back the request's session after the permission checks, then starting a read-only transaction in it. It works only as long as nothing queries between the rollback and the pipeline, which a later change could break without anyone noticing.
-   - **How much it protects:** the pipeline reads little from MySQL, mainly the profile lookup. Almost everything it reads comes from ChromaDB. So this layer guards a small surface, and layers 1, 2 and 4 carry most of the guarantee.
+   - **How much it protects:** the pipeline reads the profile and the course's serving generations (`resource_profile_state`, C.2) from MySQL. (The draft said "mainly the profile lookup"; the Goldfish test pointed out the generation lookup too. It runs inside the retrieval step and is counted in `retrieval_time_ms`.) Almost everything else comes from ChromaDB. So this layer guards a small surface, and layers 1, 2 and 4 carry most of the guarantee.
+   - **Build now: layers 1, 2 and 4. Layer 3 is *Later*.** The Goldfish test called it over-engineering for what it guards, and we agree. Until then the pipeline uses its own ordinary session and never adds, flushes or commits.
 4. **A test checks it** (T7). Count questions, posts and each collection's size before and after a batch of compare calls; the counts must not change.
 
 **Why the log is a log line, not a table:** the full top-k for near-miss analysis (D.2) is written to the backend's structured log. A database row could be read as "persisted", which T6 forbids.
@@ -1421,7 +1544,7 @@ POST /api/courses/{course_id}/rag/compare     (require_course_staff: course staf
 
 | Column | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` once the course has a live profile | When false, no auto-answers are posted in this course |
+| `enabled` | `true` once the course has a live profile; set to `false` in the eval course (D.1) | When false, no auto-answers are posted in this course |
 | `live_profile_id` | The course's first ingested profile | The profile auto-answering queries |
 | `similarity_threshold` | The `baseline` value in `eval/configs.json` (the team's chosen default; the example file uses 0.65) | Applied exactly as in D.2 |
 | `system_prompt` | T5's baseline guardrail, verbatim: "Only use the information provided in the tagged context to answer questions. If the context does not contain enough information to answer, say so rather than guessing." | |
@@ -1438,6 +1561,55 @@ POST /api/courses/{course_id}/rag/compare     (require_course_staff: course staf
 | Hardcode the threshold, prompt and model | T3: a constant generation model "will force a rewrite". |
 | One global setting for every course | Courses have different content and profiles; the eval course's live profile is frozen, a real course's isn't. |
 | Use the most recent compare request's settings | Couples student-facing behavior to whatever experiment ran last. |
+
+### D.8 Prompt construction and generation parameters (T5)
+
+Added after the Goldfish test, which found the prompt format, k and the generation parameters undefined. **T5:** "Retrieved context is wrapped in consistent structural tags per resource type, with a system-level guardrail instructing the model to answer only from the provided context."
+
+**k:** `RAG_TOP_K = 5`, a constant in `config.py`, so it doesn't become a sixth axis (D.2). With chunks of at most 256 tokens, the context is at most about 1,300 tokens.
+
+**Messages** (Ollama's chat endpoint):
+- **`system`:** the system prompt, verbatim. For `/rag/compare` it's the request's `system_prompt`; for auto-answering, the course setting (D.7). Nothing is added to it, so T6's prompt axis compares exactly the texts in `configs.json`.
+- **`user`:** the tagged context, then the question:
+
+```
+<context>
+<syllabus id="1" source="Syllabus" section="Graded Component Details > Late Policy — Slip Days">
+…chunk text…
+</syllabus>
+<repo_markdown id="2" source="p2-buzzer/instructions.md" lines="40-62">
+…chunk text…
+</repo_markdown>
+<repo_pdf id="3" source="lecture-10/slides.pdf" page="6">…</repo_pdf>
+<historical_qa id="4" thread="Backend crashes on startup with 'JWT_PRIVATE_KEY not configured'">…</historical_qa>
+</context>
+
+<question>
+{title}
+
+{body}
+</question>
+```
+
+- **One tag name per resource type:** `syllabus`, `schedule`, `repo_markdown`, `repo_pdf`, `historical_qa`, the same values as `resource_type` (C.3). Attributes come from the chunk's metadata. `source` is the page title for web pages and `rel_path` for repository files.
+- **Order:** highest similarity first. `id` is the position.
+- **The question** is the title and body for auto-answering, and the request's `question` string for `/rag/compare`.
+- **Escaping:** in chunk text, attribute values and the question, `<` and `>` become `‹` and `›`. A document or a question then can't close a tag or open a fake `<context>`. That's the structural half of the defence against prompt injection. The other half is the guardrail; T6's resist-injection prompt variant measures how much an explicit instruction adds.
+
+**Generation parameters** (Ollama `options`, identical on every call, constants in `config.py`):
+
+| Option | Value | Why |
+|---|---|---|
+| `num_ctx` | 4096 | Ollama's default context window is small, and a longer prompt is cut **silently**. 4096 holds 5 chunks, the question and the answer with room to spare. Larger costs memory (B.7). |
+| `num_predict` | 384 | Caps the answer's length, keeping a 3b answer on 4 vCPUs well under the harness's 180-second timeout (D.6). An answer cut at the cap is logged (`done_reason` is `length`). |
+| `temperature` | 0 | Reproducibility (D.1). Still not fully deterministic. |
+| `seed` | 42 | Same |
+
+**Every chunk given to the model is cited.** The model isn't asked to name its sources, because a 1.5B model does that unreliably. The post's citations are the `retrieved_chunks` in order, with duplicates (same resource and location) removed. The cost: a citation may be less relevant than the one the answer actually used. The similarity shown in the staff app (A.3) helps staff judge that.
+
+**A matched question whose answer is a refusal.** The guardrail tells the model to say so when the context isn't enough, and posting that as an AI answer helps nobody. Before posting, auto-answering lowercases the answer and checks it for a short list of refusal phrases ("does not contain enough information", "not enough information", "cannot answer", "i don't know"). If one appears, it posts nothing and records `declined` (E.2). `/rag/compare` returns the answer unchanged, since the harness judges answers. The check is a heuristic and will miss some rewordings; `rag_runs` keeps the answer text, so misses can be found and the list extended.
+
+**Not yet verified:** that `qwen2.5` honors `seed`, and the real prompt size for 5 chunks of the sample data (Ollama's `prompt_eval_count`, D.4).
 
 ---
 
@@ -1460,11 +1632,12 @@ routers/qa.py  create_question handler:
 
 auto_answer(course_id, question_id):                    # runs after the response is sent
     open its own session (AsyncSessionLocal)            # the request's session is already closed
-    claim the run: insert a rag_runs row for this question  → a duplicate insert fails, so stop
+    claim the run: insert a rag_runs row (status running) and COMMIT it at once  → a duplicate insert fails, so stop
     settings = course_rag_settings(course)              → none, disabled or no live profile: status skipped_disabled
     q = qa_service.get_question(db, course_id, question_id)
     result = run_pipeline(course, q.title + "\n\n" + q.body, QueryConfig from settings)
     if not result.matched: status below_threshold; stop        # left for a human (T5)
+    if result.answer is a refusal (D.8): status declined; stop
     qa_service.create_post(db, course_id, question_id, author = the AI author (A.1),
                            author_role = the AI role (A.1), kind = ANSWER, body = result.answer)
     save the post's citations from result.retrieved_chunks (A.2)
@@ -1474,6 +1647,8 @@ auto_answer(course_id, question_id):                    # runs after the respons
 - **Every question triggers it**, whoever asks: a student, or staff in either app.
 - **The task is queued after the commit** so it never runs before the question exists. It receives ids, not ORM objects, because the request's session closes when the response is sent.
 - **It runs in the backend process** (FastAPI `BackgroundTasks`). Generation goes through the one-at-a-time lock (D.3).
+- **The queue is bounded** (added after the Goldfish test). At most 20 auto-answer tasks wait at once. Beyond that, the run is recorded as `skipped_busy` and the question is left for a human, so a flood of questions can't push `/rag/compare` past the harness's timeout.
+- **CPU-heavy steps run off the event loop.** Tokenizing, HTML parsing, Text Fragment checking and PDF extraction run in a worker thread (`asyncio.to_thread`), here and in ingestion, so they can't freeze the rest of the board.
 
 ### E.2 The `rag_runs` table
 
@@ -1486,7 +1661,8 @@ One row per auto-answer attempt. **It's not used by `/rag/compare`**, which logs
 | `profile_id`, `similarity_threshold`, `generation_model`, `system_prompt` | The settings used, copied at the time of the run |
 | `top_k` | JSON: every candidate chunk with its similarity score, including those below the threshold (D.2) |
 | `matched` | Whether anything passed the threshold |
-| `status` | `answered`, `below_threshold`, `skipped_disabled`, `skipped_closed` or `failed` |
+| `status` | `running`, `answered`, `below_threshold`, `declined`, `skipped_disabled`, `skipped_busy`, `skipped_closed` or `failed`. A row still `running` long after `created_at` means the task died (E.5). |
+| `answer` | The generated text, also when `declined` (D.8) |
 | `error` | For `failed`: which service, and the error |
 | `post_id` | The AI post, when `answered` |
 | `metrics` | JSON, the same fields as D.3 |
@@ -1504,10 +1680,13 @@ One row per auto-answer attempt. **It's not used by `/rag/compare`**, which logs
 | A second trigger for the same question (a retry, a duplicate request) | The `rag_runs` insert fails on the unique `question_id`; the task stops | (the first run's status) |
 | The course has no settings row, auto-answering is disabled, or there's no live profile | Nothing is posted | `skipped_disabled` |
 | No chunk passes the threshold | Nothing is posted. The question waits for a human, as T5 requires. | `below_threshold` |
+| The answer is a refusal (D.8) | Nothing is posted; the answer text is kept | `declined` |
+| Too many auto-answer tasks are already waiting (E.1) | Nothing is posted | `skipped_busy` |
 | Staff closed the thread before the answer was ready | `create_post` raises `ConflictError` (the existing closed-thread rule); nothing is posted | `skipped_closed` |
 | Infinity, ChromaDB or Ollama unreachable, or a call times out | Nothing is posted; the error is recorded | `failed` |
 | The live settings name a generation model that isn't pulled | Same as above. Saving the settings already checks this (D.7), so it only happens if a model is later removed. | `failed` |
 | The backend restarts after the question is committed but before the task runs | The task is lost and no `rag_runs` row exists | (none) |
+| The backend restarts while the task runs | The row stays `running` | `running` |
 
 - **No retries for now.** A failed or lost run leaves the question for a human, which is the board's normal behavior and the same outcome as a no-match.
 - **An AI answer is never a pre-approval gate.** T5: "the AI answer is visible before any staff review". Staff accept it, or not, with the existing mechanism (A.1).
@@ -1526,11 +1705,14 @@ pair(thread):
   if the thread has an accepted ANSWER post:
       question + that accepted answer          # whoever wrote it, AI included: staff verified it
   else (closed, nothing accepted):
-      question + every ANSWER post whose author_role is STUDENT or STAFF
-      # never an unaccepted AI post; never a FOLLOWUP
+      question + every ANSWER post whose author_role is STAFF
+      # never a student's unverified answer, never an unaccepted AI post, never a FOLLOWUP
+      # a closed thread with no staff answer is not ingested
 ```
 
-**When the index is updated:** these `routers/qa.py` handlers queue a re-index of that one thread after their commit, the same way E.1 queues auto-answering:
+**Why only staff answers for a closed thread.** The draft also took students' answers. The Goldfish test pointed out that this closes only half the feedback loop: a wrong student answer in a closed thread would become course history that AI answers then cite.
+
+**When the index is updated:** questions and posts can't be edited or deleted (`routers/qa.py` has no such endpoints), so these are the only changes to a thread. These `routers/qa.py` handlers queue a re-index of that one thread after their commit, the same way E.1 queues auto-answering:
 - `set_post_accepted` (accept or unaccept)
 - `close_question`
 - `reopen_question`
@@ -1548,8 +1730,20 @@ The re-index writes the thread's new pair into every **unfrozen** profile in the
 
 ### E.5 Later
 
-- **A startup sweep:** on startup, queue auto-answering for `OPEN` questions from the last few hours that have no `rag_runs` row, to recover tasks lost in a restart. It's limited to recent questions so that turning on the feature never mass-answers the board's old threads.
+- **A startup sweep:** on startup, queue auto-answering for `OPEN` questions from the last few hours that have no `rag_runs` row, or whose row is still `running` after 10 minutes, to recover tasks lost in a restart. It's limited to recent questions so that turning on the feature never mass-answers the board's old threads.
 - **One automatic retry** for a `failed` run when the failure was a timeout or an unreachable service.
+
+---
+
+## Open items for jyu448 (from the Goldfish test)
+
+The Goldfish test raised these in sections C–F. They're the T4 owner's to settle; the revision didn't decide them.
+
+1. **Structural splitting rules.** Which heading levels split HTML pages and markdown files, how the schedule's table rows are grouped, and how `section_path` is built. Also the `type-tailored` per-type settings, and which model semantic chunking uses to compare units.
+2. **How ingestion runs.** A proposed default: the endpoint returns 202 and runs ingestion as a background task in a worker thread, without taking the generation lock. `resources.sync_status` (`queued`, `running`, `done`, `failed`) is what the staff page polls. Embedding all the sample data with gte-Qwen2 on 4 vCPUs could take tens of minutes, far longer than an HTTP request should.
+3. **The GitLab token.** C.4 has staff provide it per repository, while F.1 lists a global setting. Where is it stored, and is it encrypted?
+4. **A simpler re-sync.** The Goldfish test called the generation scheme over-engineered and proposed: write the new chunks with new ids, then delete the resource's old chunks by `resource_id`. For a few seconds during a re-sync both versions are searchable, and in exchange the `generation` filter, `resource_profile_state` and the MySQL lookup in every query (D.6) all go away. Keep generations, or simplify?
+5. **The Oct 17 milestone** packs the migration, HTML extraction, the fragment checker, the vector store and re-sync into one day. Consider moving re-sync to Oct 19.
 
 ---
 
@@ -1575,6 +1769,7 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 | `backend/app/schemas/qa.py` | `PostResponse` gets the AI role value and citations (A.1, A.2) | A |
 | `backend/app/routers/qa.py` | `create_question` queues auto-answering after its commit (E.1). `set_post_accepted`, `close_question` and `reopen_question` queue a historical Q&A re-index (E.4). | E |
 | `backend/app/routers/auth.py` | Set the `file_session` cookie at password login, `/auth/exchange-temp` and `/auth/refresh`; clear it at logout | C.4 |
+| `backend/app/routers/admin.py` | `PUT` and `DELETE /admin/users/{id}` refuse the AI system user (409) | A.1 |
 | `backend/app/common/dependencies.py` | A file-route dependency that reads only `file_session` and applies the `require_course_member` rule | C.4 |
 | `backend/requirements.txt` | The ChromaDB client, pinned to match the server (B.6); a tokenizer library (C.7, D.5); a PDF text extractor; an HTML parser | B.6, C |
 
@@ -1595,6 +1790,7 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 | `backend/app/services/vector_store.py` | The ChromaDB client, with a read-only interface for the pipeline and a writer for ingestion (D.6); C.3 metadata; collection naming (D.5) | C.3, D.5, D.6 |
 | `backend/app/services/generation.py` | The Ollama client, the one-at-a-time lock, the check that a model is pulled, and Ollama's timings (D.3) | D.3 |
 | `backend/app/services/pipeline.py` | `run_pipeline`: embed, query, apply the threshold, build the tagged prompt, generate. It never writes (D.6). | D.2, D.6 |
+| `backend/app/services/prompting.py` | The tagged prompt and its escaping, the generation options, and the refusal check (D.8) | D.8 |
 | `backend/app/services/auto_answer.py` | The auto-answer task (E.1–E.3) and the historical Q&A re-index (E.4) | E |
 
 **Frontend**
@@ -1611,8 +1807,8 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 
 | File | Change | Section |
 |---|---|---|
-| `docker-compose.yml` | Ollama, Infinity and ChromaDB services with volumes and health checks (B) | B |
-| `docker-compose.prod.yml` (new; deployment Part 7) | The same services, no published ports (B.6) | B |
+| `docker-compose.yml` | `ollama`, `ollama-init`, `chromadb`, `infinity-minilm`, and `infinity-gte` under the `embedding-alt` profile; volumes, health checks, `restart: unless-stopped`; the `backend_files` and `hf_cache` volumes on `backend` (B) | B |
+| `docker-compose.prod.yml` (new; deployment Part 7) | The same services, all always on, no published ports (B.6); the backend with a single uvicorn worker (D.3) | B, D.3 |
 | `.env.template` | The new settings' names, with no secret values | B, C.4 |
 | `tests/integration/` (new test files) | Ingestion with expected link paths; Text Fragment results against the C.5 table; file access for members versus non-members, and staff-only routes; the no-write test for compare (D.6); auto-answer posted when matched and skipped below the threshold; q12–q13 consistency between MiniLM profiles (C.2). Existing tests stay unchanged (T7). | T7 |
 | `eval/configs.json` (new, from the example) | The team's baseline, the six example comparisons, plus the threshold-0.0 diagnostic run (D.2) | D.2 |
@@ -1624,14 +1820,15 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 The dates and owners come from `docs/schedule.md`. Each step ends with how to confirm it works.
 
 **By Oct 14, both: this document**
-1. The T5 owner fills in the Decision lines in A and B.
-2. Run the Goldfish test, revise, and merge to `main`. Collection naming (D.5) and the chunk metadata (C.3) are part of this milestone.
+1. ~~The T5 owner fills in the Decision lines in A and B.~~ Done, 2026-10-14.
+2. ~~Run the Goldfish test and revise.~~ Done, 2026-10-14. Then merge to `main`. Collection naming (D.5) and the chunk metadata (C.3) are part of this milestone.
 
 **By Oct 16, yding275 (T5): services running in Compose**
 1. Add the three services as decided in B.1–B.7, with volumes and health checks.
 2. Add their addresses to `config.py` and `.env.template`.
-3. Pull `qwen2.5:1.5b` (B.3).
+3. `ollama-init` pulls the models (B.3).
 4. **Confirm:** from inside the backend container, one Infinity embedding, one ChromaDB round trip and one Ollama generation each succeed.
+5. **Smoke test for speed and memory** (moved here from Oct 22 after the Goldfish test). With 4 CPUs given to Docker, time one gte-Qwen2 embedding of a 200-token chunk and one `qwen2.5:3b` answer to a 5-chunk prompt with the D.8 options, and watch `docker stats` during both. Record the numbers in B.7. If the 3b answer takes more than about 120 seconds, revisit `num_predict` or the comparison model before anything is built on them.
 
 **By Oct 17, jyu448 (T4): syllabus and schedule URLs, under a named profile from the start**
 1. Write the `002` migration and the `Resource` and `IngestionProfile` models (C.2, D.5). Create the course's first profile.
