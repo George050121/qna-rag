@@ -20,9 +20,9 @@
 | Chunk metadata schema and per-profile ChromaDB collection naming fixed in `docs/design-rag.md` | T3, T4, T5 | both | 2026-10-14 |
 | First deploy of the existing app: GCP VM, protected `production` branch and CI deploy stage working end to end | T9 | yding275 | 2026-10-15 |
 | Ollama, Infinity and ChromaDB running in Docker Compose | T5 | yding275 | 2026-10-16 |
-| Syllabus and schedule URL ingestion with Text Fragment citations and re-sync, stored under a named ingestion profile from the start | T4 | jyu448 | 2026-10-17 |
+| Syllabus and schedule URL ingestion with Text Fragment citations, stored under a named ingestion profile from the start | T4 | jyu448 | 2026-10-17 |
 | Semantic color tokens and a persistent light/dark toggle in all three apps | T8 | yding275 | 2026-10-18 |
-| Repository ingestion (shallow clone, `.md` line ranges, `.pdf` pages), upload fallback, historical Q&A | T4 | jyu448 | 2026-10-19 |
+| Repository ingestion (shallow clone, `.md` line ranges, `.pdf` pages), upload fallback, historical Q&A, re-sync of registered URLs | T4 | jyu448 | 2026-10-19 |
 | Retrieval with threshold, tagged prompt, labeled AI answer posted with citation, staff acceptance | T5 | yding275 | 2026-10-19 |
 | Additional ingestion profiles: `sliding-window` and `type-tailored` chunking, alternate embedding model | T4, T6 | jyu448 | 2026-10-20 |
 | `POST /api/courses/{course_id}/rag/compare` dry-run endpoint matching the contract | T6 | jyu448 | 2026-10-21 |
