@@ -1,9 +1,9 @@
 # RAG Design Document
 
-> **Status: revised after the Goldfish test (T3, Step 5), 2026-10-14.** **Revision after the Goldfish test**, below, lists what changed and why.
+> **Status: revised after the Goldfish test (T3, Step 5), 2026-10-14; T4 open items settled 2026-10-15.** **Revision after the Goldfish test**, below, lists what changed and why. **Open items for jyu448** (before F) records how each item the Goldfish test left for the T4 owner was settled.
 >
 > - **Sections A and B are decided** by the T5 owner (yding275). Each still lists every option considered.
-> - **Sections C–F are positions:** what we will build, with the alternatives we rejected and the tests behind them. **Open items for jyu448** (before F) lists what the Goldfish test left for the T4 owner.
+> - **Sections C–F are positions:** what we will build, with the alternatives we rejected and the tests behind them.
 >
 > Not yet tested or verified: Text Fragments on `schedule.html` and in Firefox and Safari (C.5); PDF `#page=N` in a normal browser window (C.4); Ollama's timing field names and `seed` support (D.3, D.8); which input limit Infinity applies (C.7); `/proc/stat` on the VM (D.3); ChromaDB's collection-name rule for the pinned version (D.5); MiniLM's training length (C.7); memory use and generation time on 4 vCPUs (B.7, F.2).
 
@@ -44,6 +44,11 @@ Checked against the code and found not to apply:
 - **Private or anonymous questions:** the board has none (`backend/app/models/qa.py`), so historical Q&A can't leak them.
 - **Editing questions or posts:** there are no edit or delete endpoints for questions or posts (`backend/app/routers/qa.py`). Only accept, close and reopen change a thread, and E.4 already re-indexes on those.
 
+**Superseded on 2026-10-15:** three rows above no longer apply. The T4 owner chose the simpler re-sync the Goldfish test proposed (C.6; Open items #4), which drops:
+- `generation` for `historical_qa`: there is no `generation` field. A thread's re-index replaces its entry by recorded ids (E.4).
+- `resource_profile_state`: the table is gone.
+- the extra MySQL read in D.6: the pipeline now reads only the profile, because there is no serving generation to look up.
+
 ## The problem
 
 QnA is a Piazza-style course Q&A board. Students post questions, course staff and other students answer them, and staff accept answers and close threads. Many questions are already answered somewhere: in the syllabus, the schedule, the course repositories, or an earlier thread. Today each one still waits for a person.
@@ -81,8 +86,10 @@ Constraints that shape the design:
 | Text Fragments | Each term stays inside one block; the browser's first match must be ours, checked at ingestion against all page text; fallback ladder ending in "no fragment" (tested in Chrome) | C.5 |
 | Uploaded files | Staff enter a `source_base` and see every file's link path before ingesting; zips cleaned up; files served back by the backend behind a course-scoped cookie | C.4 |
 | Historical Q&A | One unbroken chunk per thread, a copy in every profile; only staff-accepted AI answers are ingested back | C.2, C.7, E.4 |
-| Re-sync | Build the new chunks first, then swap; never on a frozen profile | C.6 |
+| Re-sync | Write the new chunks under fresh ids, then delete the old ids; never on a frozen profile | C.6 |
 | Ingestion profiles | A MySQL row per course; settings can't change after first use; collection `c{course_id}-p{profile_id}` | D.5 |
+| Chunking and ingestion runs | Structural units per resource type; semantic boundaries always judged with MiniLM; ingestion returns 202 and runs in the background, polled through `sync_status` | D.5 |
+| GitLab token | One `GITLAB_TOKEN` runtime secret in `.env`, never in the database or CI/CD variables | C.4 |
 | Eval reproducibility | The eval course's profiles are frozen; nothing else happens in that course; the report is generated on the VM | D.1 |
 | `retrieved_chunks` | Only chunks at or above the threshold; `matched` is true when there's at least one | D.2 |
 | Metrics | CPU for the whole Docker host; generation time from Ollama's own timings; wait and model load reported separately; never `null` | D.3 |
@@ -97,7 +104,7 @@ Everything in sections C–F is a position, but not all of it has to exist by th
 | Area | Build now | Later |
 |---|---|---|
 | Frozen profiles (D.1) | A plain `frozen` flag, plus the VM checklist | Fingerprints, and rebuilding a frozen profile from stored files with a check that it matches |
-| Old citation links (C.4, C.6) | File URLs **without** a generation number, always serving the current version. After a re-sync, an old link's line range or fragment may be off, and the re-sync dialog says so. | Generation in the URL plus kept old files, so old links show exactly what they cited. These two must ship together; either one alone makes old links 404. |
+| Old citation links (C.4, C.6) | File URLs **without** a version number, always serving the current version. After a re-sync, an old link's line range or fragment may be off, and the re-sync dialog says so. | A sync number in the URL plus kept old files, so old links show exactly what they cited. These two must ship together; either one alone makes old links 404. |
 | Long historical Q&A threads (C.7) | One vector per pair; embed the truncated text, keep the whole pair for prompts and citations, log a warning. Never triggered on the sample data (maximum 173 tokens). | Search windows that keep every token embedded |
 | GitLab link for cloned files (C.4) | Not built | A secondary "view on GitLab" link |
 | `contended` metric (D.3) | Not built; `queue_wait_ms` and `model_load_ms` show contention | `contended` |
@@ -666,7 +673,7 @@ This section is a **position**: what we will build, plus the alternatives we rej
 
 | Store | Holds | Why |
 |---|---|---|
-| MySQL `resources` (new) | One row per registered source: `course_id`, `resource_type`, `source_base` (see C.4), how it was provided (URL or upload), sync status, last-synced commit or hash. Two more tables: **`resource_profile_state`** (`resource_id`, `profile_id`, `serving_generation`): the chunk generation each profile currently serves (C.6). **`resource_files`** (`resource_id`, `generation`, `rel_path`, storage key, content hash): one row per stored file, since a zip or a repository has many. The files themselves (uploaded originals and cloned files) live in the `backend_files` volume (B.5), so they can be served back (C.4) and re-ingested (D.1). *Later:* keep every generation's files (C.4). | Staff manage resources, so MySQL is the record of what exists. It survives a lost ChromaDB volume, which can then be re-ingested from it. |
+| MySQL `resources` (new) | One row per registered source: `course_id`, `resource_type`, `source_base` (see C.4), how it was provided (URL or upload), sync status (`sync_status`: `queued`, `running`, `done` or `failed`, plus `sync_error`; D.5), last-synced commit or hash. One more table: **`resource_files`** (`resource_id`, `rel_path`, storage key, content hash): one row per stored file, since a zip or a repository has many. The files themselves (uploaded originals and cloned files) live in the `backend_files` volume (B.5), so they can be served back (C.4) and re-ingested (D.1). *Later:* keep each sync's files (C.4). | Staff manage resources, so MySQL is the record of what exists. It survives a lost ChromaDB volume, which can then be re-ingested from it. |
 | ChromaDB metadata, one collection per (course, ingestion profile) | Each chunk's text, embedding and the location fields in C.3 | Each profile already has its own copy of the chunks (T4). A MySQL mirror of every chunk would be another copy per profile to keep in sync on every re-sync. |
 | MySQL, per AI post (decision A.2) | A frozen copy of the citations a post showed | Re-sync deletes and rebuilds chunks, so a post can't depend on a chunk id staying valid. |
 
@@ -714,10 +721,9 @@ ChromaDB metadata values must be scalars (string, number or boolean), so every f
 |---|---|---|---|
 | `resource_id` | int | all | Points back to the `resources` row. `-1` for `historical_qa`, which has no `resources` row. |
 | `resource_type` | str | all | `syllabus`, `schedule`, `repo_markdown`, `repo_pdf` or `historical_qa`. Also used for the structural tags in the prompt (T5). |
-| `section_path` | str | all | For example `Graded Component Details > Late Policy — Slip Days`. Used as the citation's label and in the prompt tags. |
+| `section_path` | str | all | For example `Graded Component Details > Late Policy — Slip Days`. Built per resource type by the structural rules in D.5. Used as the citation's label and in the prompt tags. |
 | `chunk_index` | int | all | Order of the chunk within its resource |
-| `content_hash` | str | all | Hash of the chunk text, so re-sync can skip unchanged chunks |
-| `generation` | int | all | Which ingestion run of the resource produced this chunk. Queries only return chunks from the generation the resource currently serves (C.6). Always `0` for `historical_qa`, which the query filter exempts: a thread's re-index replaces its entries directly (E.4). |
+| `content_hash` | str | all | Hash of the chunk text, so re-sync can reuse an unchanged chunk's vector instead of embedding it again (C.6) |
 | `frag_prefix`, `frag_start`, `frag_end`, `frag_suffix` | str | syllabus, schedule | The Text Fragment terms chosen by C.5, stored decoded (unencoded). Empty strings where not used. |
 | `frag_status` | str | syllabus, schedule | `exact` (the fragment covers the whole chunk), `trimmed` (the start moved one block later; see C.5 step 3) or `none` (no reliable fragment; link to the page) |
 | `frag_note` | str | syllabus, schedule | Why the status is `trimmed` or `none`, for debugging |
@@ -729,6 +735,8 @@ ChromaDB metadata values must be scalars (string, number or boolean), so every f
 | `window_index`, `window_count` | int | historical_qa | *Later* (C.7): which search window of the pair this entry is. Until then, always `0` and `1`. |
 
 The ChromaDB collection already tells you the course and ingestion profile, so neither is stored per chunk.
+
+**Chunk ids are random (a UUID per chunk), never derived from the content.** Re-sync (C.6) deletes a resource's old chunks by the ids it recorded before writing the new ones. If ids came from `content_hash`, an unchanged chunk would get the same id in both versions and be deleted along with the old ones.
 
 ### C.4 Building the citation link
 
@@ -742,6 +750,8 @@ The ChromaDB collection already tells you the course and ingestion profile, so n
 | Historical Q&A | The thread in the student app |
 
 **Why cloned repository files link to our copy and not GitLab:** T4 has the app clone repositories with a staff-provided GitLab token, which suggests the course repository is private. A student without GitLab access to it would get a 404 on a GitLab link. Our copy works for anyone in the course.
+
+**Where the GitLab token lives:** one `GITLAB_TOKEN` setting, read from the environment (`.env` locally, the VM's `.env` in production). T4: the app "stores [it] as a runtime secret (an environment variable, not hardcoded, and not a GitLab CI/CD variable — this secret is used by the running application, not the pipeline)". So it is never stored in the database, never entered per repository, and never logged; `.env.template` lists the name with no value. Every course's repositories are cloned with it, so it needs read access to each of them. (Settled 2026-10-15; the Goldfish test had found C.4 and F.1 disagreeing on this.)
 
 #### `source_base` and `rel_path`
 
@@ -808,12 +818,12 @@ LATER: secondary link for a cloned file (shown next to the citation, never used 
 
 Notes:
 - **Why `path_enc` leaves letters, digits, `- . _ ~` alone:** a path such as `eval/sample_data/web/syllabus.html` then appears in the link unchanged, so the harness's substring check matches. The `?lines=`, `#page=` or `#:~:text=` part comes after the path and doesn't affect the match.
-- **Old links after a re-sync.** The URL has no generation number, so it always serves the version the resource currently serves. As a result:
+- **Old links after a re-sync.** The URL has no version number, so it always serves the resource's current files. As a result:
   - an old markdown citation's `?lines=` range highlights whatever is on those lines **now**
   - an old Text Fragment may no longer match
   - the link still opens the right file
 
-  **Later:** put the generation in the URL (`…/api/files/{course_id}/{resource_id}/g{generation}/…`) and keep each old generation's files, so old citations keep showing exactly what they cited. Both changes have to come together. Putting the generation in the URL without keeping old files would make every old link 404 after a re-sync.
+  **Later:** put a sync number in the URL (`…/api/files/{course_id}/{resource_id}/s{sync}/…`, with the number added to `resource_files`) and keep each old sync's files, so old citations keep showing exactly what they cited. Both changes have to come together. Putting the number in the URL without keeping old files would make every old link 404 after a re-sync.
 - ***Later:* the GitLab secondary link.** Its formats are not yet checked: `?plain=1#L…` for markdown, and how GitLab serves a PDF.
 - **`app_base` is the `FRONTEND_URL` setting:** the one origin nginx serves both the API and the three apps from. **It must be set to the deployment's URL in the VM's `.env`** (D.1 checklist). The template's default, `http://localhost:8080`, would make every deployed link point at localhost, and the harness wouldn't notice, because its substring check passes either way.
 
@@ -830,7 +840,7 @@ Each `expected_source` in `eval/ground_truth.json` (the two web pages, three mar
 #### Serving files, and who can open them
 
 **The endpoint is `GET /api/files/{course_id}/{resource_id}/{path}`.**
-- It looks up the stored file by resource and **exact** path, in the generation the resource currently serves (C.6). The path is compared as a string and never used as a filesystem path, so it can't be used to escape the storage directory.
+- It looks up the stored file by resource and **exact** path, among the resource's current `resource_files` rows (C.2). The path is compared as a string and never used as a filesystem path, so it can't be used to escape the storage directory.
 - It's read-only.
 
 **Authentication: a cookie scoped to this endpoint.** A citation is an ordinary link, so clicking it sends no `Authorization` header. The access token lives in `localStorage` and only goes out as a Bearer header from `api.ts`. Today the only cookie set is the refresh cookie, scoped to `/api/auth` (`routers/auth.py`). So without a change, every file link a student clicks returns 401.
@@ -964,32 +974,37 @@ Checking against more text than the browser searches is always safe. Hiding text
 
 ### C.6 Re-sync and staleness
 
-#### What re-sync does: build first, then swap
+#### What re-sync does: write the new chunks, then delete the old ones
 
-Re-sync fetches the page or clones the repository again, then re-ingests it into every profile it targets (see "Which profiles a re-sync touches" below). Line ranges, pages, SHAs and fragments are all recomputed against the new content.
+Re-sync fetches the page or clones the repository again, then re-ingests it into every profile it targets (see "Which profiles a re-sync touches" below). Line ranges, pages, SHAs and fragments are all recomputed against the new content. It runs as a background job like any ingestion (D.5), and a resource whose `sync_status` is already `queued` or `running` refuses a second re-sync with 409.
 
-**Position: build the new chunks first, then switch to them.** Don't delete the old chunks and then re-ingest.
+**Position: write the new chunks under fresh ids, then delete exactly the old ids.** Don't delete the old chunks and then re-ingest. (Settled 2026-10-15, replacing the draft's generation scheme; see the rejected alternatives below.)
 
 Pseudocode:
 
 ```
 resync(resource, target_profiles):
-  fetch or clone the source             → on failure: stop; nothing has changed
+  fetch or clone the source into NEW storage keys    → on failure: stop; nothing has changed
   for each profile in target_profiles:
-    g = resource.serving_generation[profile] + 1
-    chunk and embed into the profile's collection with generation = g
-                                        (reuse the old vector when content_hash is unchanged)
-    on failure: delete generation g's chunks; the profile keeps serving the old generation
-    switch: resource.serving_generation[profile] = g        (one MySQL update)
-    delete chunks AND files of that resource with generation < g
-                                        (later: keep old generations' files; see C.4)
+    old_ids = ids of the profile's chunks where resource_id = resource.id   (recorded BEFORE writing)
+    chunk, then write into the profile's collection with fresh random ids (C.3)
+        (reuse the old vector when content_hash is unchanged, instead of calling Infinity)
+    on failure: delete the ids just written; this profile keeps its old chunks; record the error
+    else:       delete old_ids
+  point resource_files at the new files, then delete the old files
+  sync_status = done, or failed with the profiles that failed named in sync_error
 ```
 
-Rejected alternative: **delete first, then re-ingest** (the earlier version of this section).
-- While the re-sync runs, retrieval finds nothing for that resource, so questions asked during it get no AI answer, or one from the wrong source.
-- A fetch or embedding failure partway through leaves the resource with no chunks at all.
+- **Why record `old_ids` first:** the new chunks have the same `resource_id` as the old ones. Deleting "the resource's chunks" after writing would delete the new chunks too.
+- **Between the write and the delete** (a few seconds per profile), a query can retrieve both versions of the resource. We accept that: the worst case is one answer citing the old and the new text side by side. It can't affect evaluation, because frozen profiles are never re-synced (D.1).
+- **A failed profile keeps its old chunks, but its links open the new files**, since files belong to the resource, not to a profile. That is the same "line highlights may be off" case the re-sync dialog already warns about, and re-running the re-sync fixes it.
+- **Queries need nothing from MySQL to find the current chunks**, which is what makes D.6's pipeline read only the profile.
 
-With build-then-swap, a question asked during a re-sync is answered from the old content, and a failed re-sync changes nothing.
+| Rejected alternative | Why |
+|---|---|
+| **Delete first, then re-ingest** (the earliest version of this section) | While the re-sync runs, retrieval finds nothing for that resource, so questions asked during it get no AI answer, or one from the wrong source. A fetch or embedding failure partway through leaves the resource with no chunks at all. |
+| **Generations with a swap** (the Goldfish-revision version): a `generation` field on every chunk, a `resource_profile_state` table recording which generation each profile serves, and a query filter on it | No moment with both versions searchable, but it costs a MySQL lookup in every query (inside `retrieval_time_ms`, and a read the no-write guarantee in D.6 has to cover), an extra table, and a metadata field `historical_qa` has to be exempted from. The Goldfish test called it over-engineered for removing a few seconds of overlap, and we agree. |
+| Delete by `resource_id` after writing, without recording ids | Deletes the new chunks along with the old ones (see above). |
 
 #### Which profiles a re-sync touches
 
@@ -1006,13 +1021,13 @@ With build-then-swap, a question asked during a re-sync is answered from the old
 The confirmation dialog (draft wording):
 
 > **Re-sync "Syllabus" from <url>?**
-> - The page is fetched again. When that finishes, **new questions** are answered from the updated content. Until then they use the current version.
+> - The page is fetched again. When that finishes, **new questions** are answered from the updated content. Until then they use the current version (for a few seconds at the end, possibly both).
 > - **Profiles updated:** `sliding-window` (live). **Skipped (frozen):** none in this course.
 > - **Existing AI answers don't change.** **7 AI answers cite this resource** [view them]. If a policy changed, consider replying to correct any that are now wrong.
 > - Links in old answers still open the page. If the cited passage was edited, the page opens without it highlighted.
 
 - **The citing-answers count** needs post citations stored in a form that can be searched by resource. A note about this has been added to decision A.2.
-- **Old links open the current version** (C.4). After a re-sync, an old markdown citation's line range or an old fragment may no longer point at the cited text. Until generations are kept (*later*, C.4), the dialog says so: "Links in older answers open the updated file. Line highlights in them may be off."
+- **Old links open the current version** (C.4). After a re-sync, an old markdown citation's line range or an old fragment may no longer point at the cited text. Until old files are kept (*later*, C.4), the dialog says so: "Links in older answers open the updated file. Line highlights in them may be off."
 - **In the eval course every profile is frozen** (D.1), so re-sync is never offered there.
 
 #### Staleness between syncs
@@ -1085,13 +1100,13 @@ retrieval (historical_qa entries): merge hits by question_id, keep the highest s
 
 | File | Change |
 |---|---|
-| `backend/app/models/` (new `resource.py`, exported from `models/__init__.py` and added to the import list in `migrations/env.py`) | `Resource` model with `source_base`, provided-by, sync status, last SHA or hash, the serving generation per profile, and a pointer to the stored original upload |
-| `backend/app/services/` (new ingestion module) | Re-sync with build-then-swap (C.6); refuses frozen profiles (D.1) |
-| `backend/app/migrations/versions/` (new revision) | `resources` table |
+| `backend/app/models/` (new `resource.py`, exported from `models/__init__.py` and added to the import list in `migrations/env.py`) | `Resource` model with `source_base`, provided-by, `sync_status` and `sync_error`, last SHA or hash; `ResourceFile` rows for the stored files |
+| `backend/app/services/` (new ingestion module) | Background ingestion with `sync_status` (D.5); re-sync that writes new ids, then deletes the recorded old ids (C.6); refuses frozen profiles (D.1) |
+| `backend/app/migrations/versions/` (new revision) | `resources` and `resource_files` tables |
 | `backend/app/services/` (new `citations.py`) | `citation_url`, the term encoder, and the fragment term chooser and checker from C.5 |
 | `backend/app/services/` (new HTML-extraction module) | Builds both the chunk text and the check text from a page, split into blocks |
 | `backend/app/services/` (new vector-store module) | Writes and reads the C.3 metadata on ChromaDB chunks; merges historical Q&A hits by `question_id` (C.7) |
-| `backend/app/services/` (new chunking module) | Historical Q&A: one chunk per pair, with extra search windows when the pair exceeds the profile's token limit (C.7). Needs each profile model's tokenizer, which is a new backend dependency. |
+| `backend/app/services/` (new chunking module) | The structural units per resource type and `section_path` (D.5). Historical Q&A: one chunk per pair, with extra search windows when the pair exceeds the profile's token limit (C.7). Needs each profile model's tokenizer, which is a new backend dependency. |
 | `backend/app/routers/` (new `rag.py`) | Upload endpoint taking `source_base`, with the zip cleanup and limits from C.4; the `GET /api/files/…` endpoint with the per-type headers and the markdown line viewer |
 | `backend/app/routers/auth.py` | Set the `file_session` cookie (`Path=/api/files`) at password login, `/auth/exchange-temp` and `/auth/refresh`; clear it at logout |
 | `backend/app/common/dependencies.py` | A file-route dependency that reads only `file_session` and applies the `require_course_member` rule |
@@ -1167,9 +1182,9 @@ What can actually change an eval profile:
 1. **Set `FRONTEND_URL`** in the VM's `.env` to the deployment's URL (C.4).
 2. **Get the eval course id.** On the fresh VM database, run `seed_demo.py` **once**, before creating any other course. Confirm the AI-Assisted Software Development course's id with `GET /api/courses/mine`, and commit that id as `course_id` in `configs.json`. (If a local database gives that course a different id, local harness runs use an uncommitted local edit of `configs.json`.)
 3. **Check the services:** `docker compose ps` shows every service healthy (B.5), and `ollama list` includes every model in `OLLAMA_MODELS` (B.3).
-4. **Upload `eval/sample_data/`** into that course under every profile `configs.json` names (deployment Part 8, step 2).
+4. **Upload `eval/sample_data/`** into that course under every profile `configs.json` names (deployment Part 8, step 2). Ingestion runs in the background (D.5): wait until every resource's `sync_status` is `done` in every profile.
 5. **Turn auto-answering off in the eval course** (`course_rag_settings.enabled = false`, D.7), so nothing there contends with the harness for the generation lock.
-6. **Freeze those profiles**, then run the harness and commit `eval/report.json` and `eval/report.md`.
+6. **Freeze those profiles**, then run the harness and commit `eval/report.json` and `eval/report.md`. **No ingestion or re-sync in any course while the harness runs.** Ingestion doesn't take the generation lock (D.5), so embedding work elsewhere on the VM would inflate `cpu_percent` and the timings (D.3). Check that no resource is `queued` or `running` before starting.
 7. **Keep demos out of the eval course.** Use another course, and tell the grader the same in the README.
 
 #### What freezing can't fix
@@ -1414,9 +1429,9 @@ Pseudocode for the `chunking` value. The **structural** splitting is fixed by re
 
 ```
 chunking = {
-  syllabus:      fallback,      # structural split: the page's own sections, after stripping markup
-  schedule:      fallback,
-  repo_markdown: fallback,      # structural split: header sections
+  syllabus:      fallback,      # structural split: h2/h3 sections and labelled list items (below)
+  schedule:      fallback,      # structural split: one unit per dated entry (below)
+  repo_markdown: fallback,      # structural split: #, ## and ### sections (below)
   repo_pdf:      fallback       # structural split: pages
   # historical_qa has no entry: a pair is never chunked (C.7)
 }
@@ -1428,7 +1443,32 @@ sizes are counted in tokens of ONE reference tokenizer (MiniLM's), in every prof
 
 **Why one reference tokenizer.** The draft counted sizes in each profile's own tokenizer. The Goldfish test pointed out that `embedding-alt` would then cut different chunks from the same `size`, so the embedding comparison would change chunking too, and stop being one-factor. Counting in MiniLM's tokens gives `sliding-window` and `embedding-alt` identical chunks. Each chunk is then also checked against the profile model's own `max_embed_tokens` with that model's tokenizer, and truncated (with a warning) if it doesn't fit. That can't happen for gte-Qwen2, whose limit is far larger.
 
-**Baseline values:** `sliding-window` uses `size` 200 and `overlap` 40, under MiniLM's 256-token limit with room for the 2 special tokens. The `type-tailored` values are an open item for jyu448.
+**Baseline values:** `sliding-window` uses `size` 200 and `overlap` 40, under MiniLM's 256-token limit with room for the 2 special tokens. The `type-tailored` values are still open (Open items #1), due with that profile on Oct 20.
+
+#### Structural units per resource type
+
+Settled 2026-10-15 (Open items #1). The structural split produces **units**; a unit that fits the profile's fallback `size` (or `max_size`) is one chunk, and a longer one is cut by the fallback chunker inside the unit. Units are never merged across sections, so a chunk never straddles two headings. Every chunk's `section_path` is its unit's, joined with ` > `.
+
+| Type | Unit | `section_path` | Sample data |
+|---|---|---|---|
+| `syllabus` (HTML) | A section starting at each `h2` or `h3`. Inside a section, a **top-level list item that opens with a bold label** (`<li><b>Label:</b> …`) is its own unit. | The heading chain (the page's `h1` title left out), plus the label with its trailing colon removed | `syllabus.html` has 21 `h2` and no `h3`. Its subsections, such as "Late Policy — Slip Days" under `<h2>Graded Component Details</h2>`, are bold-labelled list items, which gives `Graded Component Details > Late Policy — Slip Days`. |
+| `schedule` (HTML) | One **dated entry**: each `h3` with the content up to the next heading. If a schedule is a table instead, one row. | `Week N > <the entry's heading>`, or for a table, the row's date cells | `schedule.html` has no table: an `h2` per week and an `h3` per day (44 entries), e.g. `Week 1 > Thu: Lecture 1 — Course Introduction & Claude Code (Sep 03)`. |
+| `repo_markdown` | A section starting at each `#`, `##` or `###` heading; `####` and deeper stay inside their section. Text before the first heading is its own unit. Headings inside fenced code blocks don't count. | The heading chain, `#` included (e.g. `Project 2: Buzzer — Instructions > Tasks > T1 — Team Git Workflow`) | Most files have one `#` title with `##`/`###` below; `p2-buzzer/docs/realtime.md` has three `#` headings, which is why `#` splits too. |
+| `repo_pdf` | One page | `Page N` | |
+| `historical_qa` | The whole pair, never split (C.7) | The question's title | |
+
+The unit's heading (or bold label) is the first block of its chunk, so it is embedded with the text it introduces and is the natural start for the chunk's Text Fragment (C.5).
+
+**Semantic chunking always judges boundaries with MiniLM**, whatever the profile's own embedding model. A `semantic` fallback compares neighbouring units with embeddings from `infinity-minilm` (B.2), and only the finished chunks are embedded with the profile's model. This keeps chunk boundaries independent of the embedding model, for the same reason sizes use one reference tokenizer: an embedding comparison must change only the embedding. It also avoids running the 1.5B gte-Qwen2 on every sentence pair on 4 vCPUs.
+
+#### How ingestion runs
+
+Settled 2026-10-15 (Open items #2). Embedding all of the sample data with gte-Qwen2 on 4 vCPUs could take tens of minutes, far longer than an HTTP request should.
+- **The register, upload and re-sync endpoints return `202 Accepted`** with the resource, after committing `sync_status = queued`.
+- **Ingestion runs as a background job** (FastAPI `BackgroundTasks`), with the parsing, chunking and tokenizing moved off the event loop into a worker thread. It sets `running`, then `done`, or `failed` with `sync_error`.
+- **One ingestion job at a time** per backend, through an ingestion lock that is separate from the generation lock (D.3). Ingestion never waits for generation, and auto-answering never waits for ingestion. Because the two can still overlap on the CPU, the D.1 checklist forbids ingestion while the harness runs.
+- **The staff resources page polls `sync_status`** and shows `sync_error`.
+- **On backend startup, any resource left `queued` or `running` is marked `failed`** ("interrupted by a restart"), so nothing stays stuck; staff re-run it. Chunks a crashed job wrote are removed by that re-run, since it deletes the resource's old ids.
 
 **Validation when a profile is created:**
 - the name is unique in the course
@@ -1449,7 +1489,7 @@ sizes are counted in tokens of ONE reference tokenizer (MiniLM's), in every prof
 - ChromaDB collection names must be 3–63 characters from `[A-Za-z0-9._-]` and start and end with a letter or digit. (That's ChromaDB's documented rule as we understand it. Check it against the version pinned in B.6; either way, `c1-p3` fits.) A staff-typed profile name can contain anything, and `c1-p3` always fits.
 - Ids never change, so a future rename feature couldn't break the mapping.
 
-**What's in a collection:** every chunk the profile ingested in that course, of every resource type, including its own copy of historical Q&A (C.2). Re-sync generations are tracked in chunk metadata (`generation`, C.3), not in the collection name, so a re-sync doesn't create a new collection.
+**What's in a collection:** every chunk the profile ingested in that course, of every resource type, including its own copy of historical Q&A (C.2). A re-sync replaces a resource's chunks inside the same collection (C.6), so it never creates a new collection.
 
 **Similarity:** collections are created with cosine distance. `similarity_score = 1 − distance` (D.2).
 
@@ -1518,7 +1558,7 @@ POST /api/courses/{course_id}/rag/compare     (require_course_staff: course staf
 3. **The database refuses writes.** The pipeline's database reads run in a **separate session**, opened just for this call, whose first statement is `START TRANSACTION READ ONLY`. Any accidental write then raises an error instead of being committed.
    - **Why a separate session, not the request's.** The request's `get_db` session is shared by every dependency in the request, because FastAPI caches a dependency once per request. `require_course_staff` has already queried through it, through `get_current_user` and, for non-admins, `require_course_member`. So a normal transaction is already running when the handler starts. MySQL won't change a running transaction's characteristics: `SET TRANSACTION READ ONLY` only applies to the *next* transaction, and changing it mid-transaction is an error. A separate session also isn't touched by `get_db`, which commits whatever was added to the request's session when the request ends (`app/database.py`).
    - **Rejected:** rolling back the request's session after the permission checks, then starting a read-only transaction in it. It works only as long as nothing queries between the rollback and the pipeline, which a later change could break without anyone noticing.
-   - **How much it protects:** the pipeline reads the profile and the course's serving generations (`resource_profile_state`, C.2) from MySQL. (The draft said "mainly the profile lookup"; the Goldfish test pointed out the generation lookup too. It runs inside the retrieval step and is counted in `retrieval_time_ms`.) Almost everything else comes from ChromaDB. So this layer guards a small surface, and layers 1, 2 and 4 carry most of the guarantee.
+   - **How much it protects:** the pipeline reads only the profile from MySQL. (The Goldfish revision added a lookup of each resource's serving generation; the simpler re-sync in C.6 removed it again on 2026-10-15.) Everything else comes from ChromaDB. So this layer guards a small surface, and layers 1, 2 and 4 carry most of the guarantee.
    - **Build now: layers 1, 2 and 4. Layer 3 is *Later*.** The Goldfish test called it over-engineering for what it guards, and we agree. Until then the pipeline uses its own ordinary session and never adds, flushes or commits.
 4. **A test checks it** (T7). Count questions, posts and each collection's size before and after a batch of compare calls; the counts must not change.
 
@@ -1719,6 +1759,18 @@ pair(thread):
 
 The re-index writes the thread's new pair into every **unfrozen** profile in the course, each embedded with its own model (C.2). It **deletes** the thread from those profiles if the thread no longer qualifies, for example after a reopen or an unaccept.
 
+**How the re-index replaces the entry: the same write-then-delete as re-sync (C.6).** Chunk ids are random (C.3), so the new pair's entry has the same `question_id` as the old one, and deleting "the thread" by `question_id` after writing would delete the new entry too. Per profile:
+
+```
+reindex(thread, profile):
+  old_ids = ids of the profile's entries where question_id = thread.id   (recorded BEFORE writing)
+  if the thread qualifies: write the new pair under a fresh random id
+                           (on failure: delete what was just written; keep the old entry)
+  delete old_ids
+```
+
+Re-index jobs go through the same one-at-a-time ingestion lock as other ingestion (D.5). Otherwise an accept followed quickly by a close would start two jobs that record the same `old_ids`, both write a new entry, and leave the thread in the profile twice. (Added 2026-10-15 from yding275's review; the old C.3 `generation` row used to cover this.)
+
 **The eval course is unaffected.** Every seeded thread has exactly one answer post (C.7), so each pair is the question and its only answer, and the eval profiles are frozen anyway (D.1).
 
 | Rejected alternative | Why |
@@ -1737,13 +1789,15 @@ The re-index writes the thread's new pair into every **unfrozen** profile in the
 
 ## Open items for jyu448 (from the Goldfish test)
 
-The Goldfish test raised these in sections C–F. They're the T4 owner's to settle; the revision didn't decide them.
+The Goldfish test raised these in sections C–F and left them to the T4 owner. **Settled by jyu448 on 2026-10-15**, after suggestions from yding275; only part of #1 is still open.
 
-1. **Structural splitting rules.** Which heading levels split HTML pages and markdown files, how the schedule's table rows are grouped, and how `section_path` is built. Also the `type-tailored` per-type settings, and which model semantic chunking uses to compare units.
-2. **How ingestion runs.** A proposed default: the endpoint returns 202 and runs ingestion as a background task in a worker thread, without taking the generation lock. `resources.sync_status` (`queued`, `running`, `done`, `failed`) is what the staff page polls. Embedding all the sample data with gte-Qwen2 on 4 vCPUs could take tens of minutes, far longer than an HTTP request should.
-3. **The GitLab token.** C.4 has staff provide it per repository, while F.1 lists a global setting. Where is it stored, and is it encrypted?
-4. **A simpler re-sync.** The Goldfish test called the generation scheme over-engineered and proposed: write the new chunks with new ids, then delete the resource's old chunks by `resource_id`. For a few seconds during a re-sync both versions are searchable, and in exchange the `generation` filter, `resource_profile_state` and the MySQL lookup in every query (D.6) all go away. Keep generations, or simplify?
-5. **The Oct 17 milestone** packs the migration, HTML extraction, the fragment checker, the vector store and re-sync into one day. Consider moving re-sync to Oct 19.
+| # | Question | Decision | Where |
+|---|---|---|---|
+| 1 | Structural splitting rules: heading levels, the schedule's grouping, `section_path`, the `type-tailored` settings, and which model semantic chunking uses | HTML at `h2`/`h3` plus bold-labelled list items (how the sample syllabus marks its subsections); the schedule one unit per dated entry (the sample page has no table, so not per row); markdown at `#`/`##`/`###`; `section_path` is the heading chain. **Semantic chunking always uses MiniLM** to judge boundaries, not the profile's model, so the embedding comparison stays one-factor. **Still open:** the `type-tailored` per-type fallbacks, due with that profile on Oct 20 and justified in T10. | D.5 |
+| 2 | How ingestion runs | `202 Accepted`, a background job with work off the event loop, `sync_status` polled by the staff page. Added: one ingestion job at a time (its own lock, not the generation lock), interrupted jobs marked `failed` on startup, and no ingestion anywhere during a harness run, since it would skew the metrics. | D.5, D.1 |
+| 3 | The GitLab token | One `GITLAB_TOKEN` runtime secret in `.env`, as T4 requires; never in the database or per repository. There was no per-repository wording in C.4 to fix, only this item's question. | C.4, F.1 |
+| 4 | Keep generations, or simplify re-sync? | **Simplify**, with one correction to the proposal: deleting "the resource's old chunks by `resource_id`" after writing would also delete the new chunks, which share that `resource_id`. So the old ids are recorded before writing, new chunks get random ids (never content-derived, or reused chunks would collide), and only the recorded ids are deleted. `generation`, `resource_profile_state` and the per-query MySQL lookup are gone. | C.2, C.3, C.6, D.6 |
+| 5 | The Oct 17 load | Re-sync moves to Oct 19, with the repository work. | F.2, `docs/schedule.md` |
 
 ---
 
@@ -1760,7 +1814,7 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 | File | Change | Section |
 |---|---|---|
 | `backend/app/main.py` | Mount the new `rag` router (`include_router(..., prefix="/api")`) | D.6, C.4 |
-| `backend/app/config.py` | Service addresses for Ollama, ChromaDB and Infinity (B.2, B.4); the GitLab token setting; default threshold, prompt and model (D.7); file-storage location and upload limits (C.4). Reuse the existing `FRONTEND_URL` as the base for absolute citation links. | B, C.4, D.7 |
+| `backend/app/config.py` | Service addresses for Ollama, ChromaDB and Infinity (B.2, B.4); `GITLAB_TOKEN`, read from the environment only (C.4); default threshold, prompt and model (D.7); file-storage location and upload limits (C.4). Reuse the existing `FRONTEND_URL` as the base for absolute citation links. | B, C.4, D.7 |
 | `backend/app/models/qa.py` | The AI author representation (A.1); citation storage (A.2) | A.1, A.2 |
 | `backend/app/models/__init__.py` | Export the new models | C, D, E |
 | `backend/app/migrations/env.py` | Import the new models by name, or autogenerate won't see them | C, D, E |
@@ -1778,14 +1832,14 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 | File | Contents | Section |
 |---|---|---|
 | `backend/app/migrations/versions/002_*.py` | The enum change (A.1) and citations (A.2), plus the tables `resources`, `ingestion_profiles`, `course_rag_settings` and `rag_runs`. Written or checked by hand, because autogenerate may miss enum changes. | A, C.2, D.5, D.7, E.2 |
-| `backend/app/models/resource.py` | `Resource` (C.2): `source_base`, how it was provided, sync status, last SHA or hash, the serving generation per profile, stored files | C.2, C.6 |
+| `backend/app/models/resource.py` | `Resource` (C.2): `source_base`, how it was provided, `sync_status` and `sync_error`, last SHA or hash; `ResourceFile` for stored files | C.2, D.5 |
 | `backend/app/models/rag.py` | `IngestionProfile` (D.5), `CourseRagSettings` (D.7), `RagRun` (E.2) | D, E |
 | `backend/app/schemas/rag.py` | Compare request and response, with every metric a number (D.3, D.6); resource, upload, profile and settings schemas | D |
 | `backend/app/routers/rag.py` | Register a URL or repository; upload with `source_base` and zip cleanup; re-sync; profiles and freezing; course settings; `POST …/rag/compare`; `GET /api/files/…` | C.4, C.6, D |
 | `backend/app/services/html_extract.py` | Splits a page into blocks, and produces both the chunk text and the check text (C.5) | C.5 |
 | `backend/app/services/citations.py` | `citation_url`, the term encoder, and the Text Fragment term chooser and checker (C.4, C.5) | C.4, C.5 |
-| `backend/app/services/chunking.py` | Structural splitting per type, the fallback chunkers from the profile (D.5), historical Q&A pairs (C.7, E.4) | C.7, D.5 |
-| `backend/app/services/ingestion.py` | Fetch, clone or unpack; build-then-swap re-sync (C.6); refuses frozen profiles (D.1); zip cleanup (C.4) | C.4, C.6, D.1 |
+| `backend/app/services/chunking.py` | Structural units and `section_path` per type, the fallback chunkers from the profile with MiniLM for semantic boundaries (D.5), historical Q&A pairs (C.7, E.4) | C.7, D.5 |
+| `backend/app/services/ingestion.py` | Background jobs with `sync_status` and the ingestion lock, and the startup sweep (D.5); fetch, clone or unpack; re-sync that writes new ids, then deletes the recorded old ids (C.6); refuses frozen profiles (D.1); zip cleanup (C.4) | C.4, C.6, D.1, D.5 |
 | `backend/app/services/embeddings.py` | The Infinity client, with the profile's prefixes | B.4, D.5 |
 | `backend/app/services/vector_store.py` | The ChromaDB client, with a read-only interface for the pipeline and a writer for ingestion (D.6); C.3 metadata; collection naming (D.5) | C.3, D.5, D.6 |
 | `backend/app/services/generation.py` | The Ollama client, the one-at-a-time lock, the check that a model is pulled, and Ollama's timings (D.3) | D.3 |
@@ -1809,7 +1863,7 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 |---|---|---|
 | `docker-compose.yml` | `ollama`, `ollama-init`, `chromadb`, `infinity-minilm`, and `infinity-gte` under the `embedding-alt` profile; volumes, health checks, `restart: unless-stopped`; the `backend_files` and `hf_cache` volumes on `backend` (B) | B |
 | `docker-compose.prod.yml` (new; deployment Part 7) | The same services, all always on, no published ports (B.6); the backend with a single uvicorn worker (D.3) | B, D.3 |
-| `.env.template` | The new settings' names, with no secret values | B, C.4 |
+| `.env.template` | The new settings' names, including `GITLAB_TOKEN`, with no secret values | B, C.4 |
 | `tests/integration/` (new test files) | Ingestion with expected link paths; Text Fragment results against the C.5 table; file access for members versus non-members, and staff-only routes; the no-write test for compare (D.6); auto-answer posted when matched and skipped below the threshold; q12–q13 consistency between MiniLM profiles (C.2). Existing tests stay unchanged (T7). | T7 |
 | `eval/configs.json` (new, from the example) | The team's baseline, the six example comparisons, plus the threshold-0.0 diagnostic run (D.2) | D.2 |
 | `scripts/qa_hits.py` (new) | Scores q12–q13 from `report.json` (D.4) | D.4 |
@@ -1831,21 +1885,23 @@ The dates and owners come from `docs/schedule.md`. Each step ends with how to co
 5. **Smoke test for speed and memory** (moved here from Oct 22 after the Goldfish test). With 4 CPUs given to Docker, time one gte-Qwen2 embedding of a 200-token chunk and one `qwen2.5:3b` answer to a 5-chunk prompt with the D.8 options, and watch `docker stats` during both. Record the numbers in B.7. If the 3b answer takes more than about 120 seconds, revisit `num_predict` or the comparison model before anything is built on them.
 
 **By Oct 17, jyu448 (T4): syllabus and schedule URLs, under a named profile from the start**
-1. Write the `002` migration and the `Resource` and `IngestionProfile` models (C.2, D.5). Create the course's first profile.
-2. `html_extract.py`: blocks, chunk text and check text (C.5).
+1. Write the `002` migration and the `Resource`, `ResourceFile` and `IngestionProfile` models (C.2, D.5). Create the course's first profile.
+2. `html_extract.py`: blocks, chunk text and check text (C.5), and the HTML structural units with their `section_path` (D.5).
 3. `citations.py`: the term chooser and checker. **Confirm:** a unit test reproduces every row of the C.5 test table on `eval/sample_data/web/syllabus.html`. Then run the same test on `schedule.html` and record the results in C.5.
-4. `vector_store.py` and `ingestion.py`: write chunks with C.3 metadata into `c{course_id}-p{profile_id}`, with build-then-swap re-sync (C.6).
-5. **Confirm:** register both pages by URL. ChromaDB has their chunks. A re-sync replaces them with no gap. A stored fragment opened in Chrome highlights its chunk.
+4. `vector_store.py` and `ingestion.py`: background ingestion with `sync_status` (D.5), writing chunks with C.3 metadata and random ids into `c{course_id}-p{profile_id}`.
+5. **Confirm:** register both pages by URL; the request returns 202 and `sync_status` reaches `done`. ChromaDB has their chunks, with `section_path` values like `Graded Component Details > Late Policy — Slip Days` and `Week 1 > Thu: Lecture 1 — …`. A stored fragment opened in Chrome highlights its chunk.
 
-**By Oct 19, jyu448 (T4): repositories, the upload fallback and historical Q&A**
-1. Shallow clone with the GitLab token; markdown sections with line ranges; PDF pages (C.3).
+**By Oct 19, jyu448 (T4): repositories, the upload fallback, historical Q&A and re-sync**
+1. Shallow clone with `GITLAB_TOKEN` (C.4); markdown sections with line ranges; PDF pages (C.3, D.5).
 2. Upload with `source_base`, the zip cleanup and limits, and the path preview (C.4).
 3. The file endpoint, the `file_session` cookie and the markdown line viewer (C.4).
 4. Historical Q&A pairs using E.4's rules, with the truncation warning (C.7).
-5. **Confirm:**
+5. Re-sync (C.6), moved here from Oct 17: record the old ids, write the new chunks, delete the old ids; 409 for a frozen profile or a sync already queued or running.
+6. **Confirm:**
    - Upload all of `eval/sample_data/`; every `expected_source` path appears in its files' links.
    - A student account opens each kind of link; a non-member gets 404.
    - Check `#page=N` for a PDF in a normal (not headless) browser window and record the result in C.4.
+   - Re-sync an unchanged page: its chunk count per profile ends where it started (nothing left behind, nothing deleted twice), questions asked during the re-sync still retrieve it, and a forced embedding failure leaves the old chunks in place.
 
 **By Oct 19, yding275 (T5): answers posted**
 1. `embeddings.py`, `generation.py` (with the lock) and `pipeline.py`, with D.2's threshold semantics and tagged context.
