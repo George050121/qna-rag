@@ -35,6 +35,19 @@ class Settings(BaseSettings):
     # staff can sign in to your deployment without you sharing a password.
     GRADER_PASSWORD_HASH: str = ""
 
+    # RAG services, reached by Compose service name (docs/design-rag.md, B.4).
+    OLLAMA_URL: str = "http://ollama:11434"
+    CHROMA_URL: str = "http://chromadb:8000"
+    # Embedding model id -> the Infinity container serving it (B.2). Set as
+    # JSON in the environment to override.
+    INFINITY_ENDPOINTS: dict[str, str] = {
+        "sentence-transformers/all-MiniLM-L6-v2": "http://infinity-minilm:7997",
+        "Alibaba-NLP/gte-Qwen2-1.5B-instruct": "http://infinity-gte:7997",
+    }
+
+    # Uploaded originals and cloned repositories (backend_files volume, C.2)
+    FILES_DIR: str = "/data/files"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]

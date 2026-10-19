@@ -526,8 +526,8 @@ Infinity downloads the models named in its startup arguments from Hugging Face o
 | Option | How it works here | Pros | Cons | Requirements it breaks |
 |---|---|---|---|---|
 | **B3a. By hand, documented** | `docker exec <ollama-container> ollama pull <model>` once per model on each machine. This is exactly what deployment Part 8, step 1 already tells you to do. The volume keeps models across redeploys. | Nothing to build or maintain; matches the official instructions. | A step a person has to remember on every new machine. Forgetting it gives a 4xx from `/rag/compare`, which is correct but a surprise. | None |
-| **B3b. An init container** | A short-lived `ollama-init` service, using the Ollama image, that waits for `ollama` to be healthy, pulls every model in an `OLLAMA_MODELS` env variable, and exits. Present in both Compose files. | Reproducible: a fresh machine gets the right models with no manual step. The real `ollama` service stays the stock image. A failed pull shows as a failed one-shot container, not a broken server. | One more service; the first `up` takes longer. `OLLAMA_MODELS` must be kept in sync with `eval/configs.json` by hand. | None |
-| **B3c. An entrypoint script in the `ollama` service** | Replace the image's entrypoint with a small shell script (mounted from the repo, or built into a custom image) that starts the Ollama server in the background, waits for it, pulls `OLLAMA_MODELS`, then waits on the server process. | No extra service; models are pulled whenever Ollama starts. | Relies on details of the image (the server command, signal handling). If the script doesn't forward signals, `docker compose down` hangs until it times out, and a failed pull can kill or wedge the server. The container counts as "started" while still downloading GB of models, so its health check needs a long grace period. More shell to maintain. | None |
+| **B3b. An init container** | A short-lived `ollama-init` service, using the Ollama image, that waits for `ollama` to be healthy, pulls every model in an `OLLAMA_PULL_MODELS` env variable, and exits. Present in both Compose files. | Reproducible: a fresh machine gets the right models with no manual step. The real `ollama` service stays the stock image. A failed pull shows as a failed one-shot container, not a broken server. | One more service; the first `up` takes longer. `OLLAMA_PULL_MODELS` must be kept in sync with `eval/configs.json` by hand. | None |
+| **B3c. An entrypoint script in the `ollama` service** | Replace the image's entrypoint with a small shell script (mounted from the repo, or built into a custom image) that starts the Ollama server in the background, waits for it, pulls `OLLAMA_PULL_MODELS`, then waits on the server process. | No extra service; models are pulled whenever Ollama starts. | Relies on details of the image (the server command, signal handling). If the script doesn't forward signals, `docker compose down` hangs until it times out, and a failed pull can kill or wedge the server. The container counts as "started" while still downloading GB of models, so its health check needs a long grace period. More shell to maintain. | None |
 | **B3d. Models baked into a custom image** | A `Dockerfile` that starts from the Ollama image and pulls the models at build time; CI builds and pushes it. | Nothing to download at runtime. | Multi-GB images pushed through the GitLab registry on every change. Pulling during a build needs the Ollama server running inside the build, which is awkward. Slow CI. | None directly, but works against the CI/deploy setup (T2, T9) |
 
 **Recommendation (not a decision): B3a, written as a checklist here and in the README. Add B3b if the team wants a zero-step setup on fresh machines.**
@@ -537,9 +537,10 @@ Infinity downloads the models named in its startup arguments from Hugging Face o
 - B3d's image size is a poor trade for this project's CI pipeline.
 
 **Decision: B3b, an init container.** The Goldfish test called B3a the weakest recommendation: the grading re-run needs both `qwen2.5:1.5b` and `qwen2.5:3b` on the VM, one forgotten manual step turns a whole comparison into 422s, and the integration tests need a model that nobody pulls by hand.
-- `ollama-init` waits for `ollama` to be healthy, pulls every model in `OLLAMA_MODELS` and exits. A model already in the volume is skipped quickly, so it costs little on later starts.
-- `OLLAMA_MODELS` lists the generation models in `eval/configs.json` (`qwen2.5:1.5b qwen2.5:3b`). It's kept in sync by hand, and the D.1 checklist compares `ollama list` with it.
+- `ollama-init` waits for `ollama` to be healthy, pulls every model in `OLLAMA_PULL_MODELS` and exits. A model already in the volume is skipped quickly, so it costs little on later starts.
+- `OLLAMA_PULL_MODELS` lists the generation models in `eval/configs.json` (`qwen2.5:1.5b qwen2.5:3b`). It's kept in sync by hand, and the D.1 checklist compares `ollama list` with it.
 - `/rag/compare` still never pulls (T6).
+- The variable is `OLLAMA_PULL_MODELS`, not `OLLAMA_MODELS`: Ollama already reads `OLLAMA_MODELS` as the directory it stores models in. (Renamed 2026-10-18, when the services were added.)
 
 **Decided by / date:** yding275, 2026-10-14
 
@@ -646,6 +647,19 @@ These figures are our estimates. Check them against the model cards and the actu
 - `OLLAMA_KEEP_ALIVE=30m`, so the baseline model isn't unloaded between harness questions.
 
 Memory is measured on Oct 16 with the smoke test in F.2, not at the first full harness run. Any `mem_limit` values follow from that measurement.
+
+**Smoke test, 2026-10-18 (yding275's Mac: Apple Silicon, Docker Desktop with 8 GB and 12 CPUs).** Infinity's image is amd64 only, so on this Mac it runs under emulation, and the embedding times below are slower than the VM's will be. Re-measure on the VM before any `mem_limit` is set.
+
+| Step | Time | Peak memory |
+|---|---|---|
+| MiniLM embedding, one ~200-token chunk | 0.09 s | ~0.6 GB (`infinity-minilm`) |
+| gte-Qwen2 embedding, the same chunk | 6.7 s | ~6.0 GB (`infinity-gte`) |
+| `qwen2.5:1.5b` answer, 5-chunk prompt (1,079 tokens), D.8 options | 3.9 s | — |
+| `qwen2.5:3b` answer, the same prompt | 10.8 s | ~2.4 GB (`ollama`) |
+
+- The 3b answer is far under the 120-second limit in F.2, so `num_predict` and the comparison model stay as they are.
+- **With Infinity's default startup warmup, `infinity-gte` peaked above 7.3 GB and was killed by the Docker VM's out-of-memory killer, in a restart loop.** It now starts with `--batch-size 4 --no-model-warmup` in both Compose files. Neither flag changes the vectors; the first gte request after a start is slower instead.
+- The gte model's cache volume is 13.4 GB. With about 11 GB of images and about 3 GB of Ollama models, check `df -h` on the VM's 50 GB disk after the first deploy with these services.
 
 **Decided by / date:** yding275, 2026-10-14
 
@@ -1181,7 +1195,7 @@ What can actually change an eval profile:
 
 1. **Set `FRONTEND_URL`** in the VM's `.env` to the deployment's URL (C.4).
 2. **Get the eval course id.** On the fresh VM database, run `seed_demo.py` **once**, before creating any other course. Confirm the AI-Assisted Software Development course's id with `GET /api/courses/mine`, and commit that id as `course_id` in `configs.json`. (If a local database gives that course a different id, local harness runs use an uncommitted local edit of `configs.json`.)
-3. **Check the services:** `docker compose ps` shows every service healthy (B.5), and `ollama list` includes every model in `OLLAMA_MODELS` (B.3).
+3. **Check the services:** `docker compose ps` shows every service healthy (B.5), and `ollama list` includes every model in `OLLAMA_PULL_MODELS` (B.3).
 4. **Upload `eval/sample_data/`** into that course under every profile `configs.json` names (deployment Part 8, step 2). Ingestion runs in the background (D.5): wait until every resource's `sync_status` is `done` in every profile.
 5. **Turn auto-answering off in the eval course** (`course_rag_settings.enabled = false`, D.7), so nothing there contends with the harness for the generation lock.
 6. **Freeze those profiles**, then run the harness and commit `eval/report.json` and `eval/report.md`. **No ingestion or re-sync in any course while the harness runs.** Ingestion doesn't take the generation lock (D.5), so embedding work elsewhere on the VM would inflate `cpu_percent` and the timings (D.3). Check that no resource is `queued` or `running` before starting.
