@@ -1,0 +1,110 @@
+# `backend/app/routers/`
+
+The FastAPI routers that make up the HTTP API. `main.py` mounts all four under
+`/api`, and nginx forwards `/api/` from port 8080 to the backend. Each router
+handles the HTTP side: path and query parameters, request and response schemas
+(`app/schemas/`) and permissions (`common/dependencies.py`). It hands the
+actual work to `app/services/`.
+
+| File | Prefix | Who can call it |
+|---|---|---|
+| `health.py` | `/api/health` | Anyone. Returns `{"status": "ok"}`. It doesn't check the database. `deployment_instructions.md` uses it to confirm a deploy is up; Docker Compose doesn't call it. |
+| `auth.py` | `/api/auth` | Anyone. Login, token exchange, refresh and logout. |
+| `qa.py` | `/api` | Logged-in course members. Some actions are staff only. |
+| `admin.py` | `/api/admin` | Global `ADMIN` only, on every route. |
+
+## How permissions are applied
+
+Each handler declares a dependency instead of checking roles itself:
+
+- `get_current_user`: any valid access token.
+- `require_course_member`: the caller has a grant for the `course_id` in the
+  path, or is a global admin. Returns a `CourseMember(user, course_role)`.
+  If there's no grant, the response is 404, not 403.
+- `require_course_staff`: the same, but `course_role` must be `STAFF`.
+- `require_admin`: global `role == "ADMIN"`.
+
+The Student and Staff apps send an `X-App-Surface` header with every request
+(`frontend/*/src/lib/api.ts`). `student` lowers a staff user's `course_role`
+to `STUDENT` for that request, and no value ever raises it. So who counts as staff depends on
+which app made the request, not only on who is calling.
+
+## `auth.py`: logging in
+
+| Endpoint | What it does |
+|---|---|
+| `POST /auth/login` | Two modes. `{"username", "password"}` checks a local account and returns an **access token**, setting the **refresh cookie**. `{"netid"}` is the **dev login**, available only when `APP_ENV=development`: it creates the user if needed and returns a **temp token**. Rate limited to 5 per 15 minutes per IP (not enforced in development). |
+| `GET /auth/oauth2-callback` | Campus SSO. Trusts the `X-Auth-Request-User` and `X-Auth-Request-Email` headers **only** when `X-Proxy-Shared-Secret` matches `OAUTH2_PROXY_SHARED_SECRET`, and fails closed if that isn't set. Returns a small HTML page that redirects to `/{student,staff,admin}/login` with a temp token in the URL fragment. |
+| `POST /auth/exchange-temp` | Exchanges a temp token for an access token plus refresh cookie. |
+| `POST /auth/refresh` | Uses the refresh cookie to issue a new access token and a new refresh cookie. |
+| `POST /auth/logout` | Clears the refresh cookie. Access tokens aren't revoked; they simply expire after 2 hours. |
+
+**`APP_ENV` defaults to `development`** (`app/config.py`), and
+`docker-compose.yml` sets it explicitly. Whenever it's `development`, anyone
+can sign in as any netid with no password, including a staff member's. The
+deployed VM must set `APP_ENV=production` (`deployment_instructions.md`).
+
+The refresh cookie is HttpOnly, scoped to `/api/auth`, and `Secure` outside
+development. Netid and SSO logins both go **login → temp token →
+`exchange-temp` → access token**. The first step also runs the roster sync in
+`auth_service`, so a rostered student has course access by the time they
+reach the course picker.
+
+## `qa.py`: the Q&A board
+
+| Endpoint | Permission | Notes |
+|---|---|---|
+| `GET /courses/mine` | any user | The course picker: every course with your role. An admin sees **every** course as `STAFF`. |
+| `GET /courses/{id}/categories` | member | |
+| `POST /courses/{id}/categories` | staff | 409 on a duplicate name |
+| `PATCH`, `DELETE /courses/{id}/categories/{cat_id}` | staff | |
+| `GET /courses/{id}/questions` | member | Filters: `category_id`, `status=OPEN\|CLOSED`, `q` (keyword, at most 200 characters) |
+| `POST /courses/{id}/questions` | member | Staff can ask questions too |
+| `GET /courses/{id}/questions/{qid}` | member | Full thread with all posts |
+| `POST /courses/{id}/questions/{qid}/posts` | member | `kind` is `ANSWER` or `FOLLOWUP`. `author_role` comes from `member.course_role`, never from the request body. 409 if the thread is closed. |
+| `PATCH /courses/{id}/questions/{qid}/posts/{pid}/accept` | staff | Body `{"is_accepted": bool}`. Only answers can be accepted; at most one per thread. |
+| `POST /courses/{id}/questions/{qid}/close` | staff | |
+| `POST /courses/{id}/questions/{qid}/reopen` | staff | |
+
+Every write that changes a thread returns the full updated `QuestionDetail`,
+so the frontend can redraw the thread from the response.
+
+## `admin.py`: courses, rosters, staff and users
+
+| Area | Endpoints |
+|---|---|
+| Courses | `GET`/`POST /admin/courses`, `GET`/`PUT /admin/courses/{id}`. There is no delete. |
+| Roster | `GET /admin/courses/{id}/roster`; `POST …/roster` (Canvas CSV upload); `POST …/roster/import` (rows already mapped by the frontend); `PATCH …/roster/{roster_id}` (edit or deactivate one entry) |
+| Staff | `GET /admin/courses/{id}/staff`; `POST …/staff` (staff CSV upload, takes effect immediately) |
+| Users | `GET`/`POST /admin/users`; `GET`/`PUT`/`DELETE /admin/users/{id}`. `POST` creates a local username/password account. Admins can't be deleted. |
+| Course access | `POST /admin/users/{id}/course-access` (grant a role, or change an existing one); `DELETE /admin/users/{id}/course-access/{course_id}` |
+
+CSV uploads go through `read_upload_capped` in `common/uploads.py` (2 MB
+default) before the roster or staff service parses them.
+
+## Commits
+
+Most write handlers call `await db.commit()` themselves. Several don't: the
+category update and delete handlers, `PUT /admin/courses/{id}`,
+`PATCH …/roster/{roster_id}`, `PUT` and `DELETE /admin/users/{id}`, and both
+course-access endpoints. Those rely on `get_db`, which commits when the request
+finishes without an error. Both behave the same for the client. A new handler
+should call `commit()` explicitly, because it's easier to see what happens.
+
+## Where the RAG feature touches this directory
+
+- **A new router** (for example `rag.py`, included in `main.py` with
+  `prefix="/api"`) for T4 resource management (register a URL, upload a file,
+  re-sync, choose an ingestion profile) and the T6 contract
+  `POST /api/courses/{course_id}/rag/compare`. Both are staff only:
+  `require_course_staff` already lets global admins through, which matches
+  "staff/admin-only".
+- **`/rag/compare` must be a dry run.** It must not call `create_question` or
+  `create_post`, so nothing is written to the board.
+- **Auto-answering:** `create_question` in `qa.py` is where a new question is
+  committed. Starting the RAG pipeline after that commit, for example with a
+  FastAPI `BackgroundTasks`, keeps the student's request fast. A background
+  task needs its own database session, because the request's session closes
+  when the response is sent.
+- **Uploads:** the upload fallback for course files can reuse
+  `read_upload_capped`, with a larger `max_bytes` for PDFs.
