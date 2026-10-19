@@ -8,7 +8,8 @@
  * components use only those utilities, never raw palette classes.
  *
  * Light is "paper and ink": warm paper, near-black ink, Prussian-blue accent.
- * Dark is "lamplight": warm charcoal rather than blue-slate, ivory text.
+ * Dark is "lamplight": warm charcoal rather than blue-slate, ivory text,
+ * brass accent.
  */
 :root,
 [data-theme='light'] {
@@ -41,14 +42,14 @@
   --primary: 237 230 214;
   --secondary: 207 198 178;
   --muted: 163 154 134;
-  --accent: 150 182 222;
-  --accent-hover: 177 202 233;
+  --accent: 214 168 96;
+  --accent-hover: 228 190 128;
   --accent-fg: 22 20 16;
-  --danger: 232 128 110;
-  --danger-hover: 241 155 140;
+  --danger: 240 118 118;
+  --danger-hover: 246 150 150;
   --danger-fg: 22 20 16;
   --success: 143 199 154;
-  --warning: 226 180 92;
+  --warning: 236 146 82;
 }
 
 @layer base {

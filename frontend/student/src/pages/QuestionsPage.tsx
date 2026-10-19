@@ -102,7 +102,7 @@ export default function QuestionsPage() {
                     <p className="font-semibold text-primary flex items-center gap-2">
                       {question.title}
                       {question.has_accepted_answer && (
-                        <CheckCircle2 size={16} className="text-success" />
+                        <CheckCircle2 size={16} className="shrink-0 text-success" />
                       )}
                     </p>
                     <p className="text-muted text-sm mt-1">
