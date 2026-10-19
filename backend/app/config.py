@@ -48,6 +48,28 @@ class Settings(BaseSettings):
     # Uploaded originals and cloned repositories (backend_files volume, C.2)
     FILES_DIR: str = "/data/files"
 
+    # Retrieval and generation (D.8). Identical on every call, so none of
+    # them becomes an extra comparison axis.
+    RAG_TOP_K: int = 5
+    OLLAMA_NUM_CTX: int = 4096
+    OLLAMA_NUM_PREDICT: int = 384
+    OLLAMA_TEMPERATURE: float = 0.0
+    OLLAMA_SEED: int = 42
+    # Must leave room under the harness's 180 s per-call timeout for a wait
+    # behind another generation (D.6).
+    OLLAMA_TIMEOUT_SECONDS: float = 150.0
+    EMBEDDING_TIMEOUT_SECONDS: float = 60.0
+
+    # Defaults for a course's live auto-answer settings (D.7); keep these
+    # equal to the baseline in eval/configs.json.
+    RAG_DEFAULT_THRESHOLD: float = 0.65
+    RAG_DEFAULT_MODEL: str = "qwen2.5:1.5b"
+    RAG_DEFAULT_SYSTEM_PROMPT: str = (
+        "Only use the information provided in the tagged context to answer "
+        "questions. If the context does not contain enough information to "
+        "answer, say so rather than guessing."
+    )
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]

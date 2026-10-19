@@ -12,6 +12,9 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `roster_service.py` | Import a student roster (Canvas CSV or pre-mapped rows) into `course_rosters` | `routers/admin.py` |
 | `staff_service.py` | Import a staff CSV and grant `STAFF` access | `routers/admin.py` |
 | `bootstrap.py` | Create the first admin and keep the `grader` account in sync at startup | the lifespan hook in `main.py` |
+| `embeddings.py` | Infinity client: embed texts with a profile's model and prefix, timed on its own | the RAG pipeline and ingestion |
+| `generation.py` | Ollama client: one generation at a time (process-wide lock), pulled-model check, Ollama's own timings | the RAG pipeline |
+| `prompting.py` | The tagged context and question (one tag per resource type, `<`/`>` escaped), and the refusal check | the RAG pipeline, auto-answering |
 
 ## Transactions: services flush, callers commit
 
@@ -139,3 +142,9 @@ retries every 5 seconds instead of crashing, so startup simply waits for
   `_ensure_grader` pattern.
 - **New services:** ingestion, chunking, embedding and retrieval belong here as
   new modules, following the same rule: take a session, flush, don't commit.
+  `embeddings.py`, `generation.py` and `prompting.py` touch no database at
+  all; their errors (`EmbeddingError`, `GenerationError`: 503;
+  `ModelNotAvailableError`: 422) are `QnaError`s, so a router can let them
+  propagate.
+- **One backend worker.** The generation lock in `generation.py` only works
+  within one process, so uvicorn must run without `--workers` (design D.3).
