@@ -16,6 +16,6 @@ The staff app uses two variants that the student pages don't:
 - `Button variant="default"` for an answer that is already verified, so the
   button stays highlighted.
 
-The same caveats apply here: the colors are hardcoded dark-theme Tailwind
-classes (relevant to T8), and any change has to be copied to the other two
-apps.
+The same notes apply here: colors come only from the semantic tokens in
+`src/index.css` / `tailwind.config.ts`, and any change has to be copied to the
+other two apps.
