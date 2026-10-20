@@ -8,6 +8,13 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
+import { AiAnswerNotes } from '../components/AiAnswerNotes';
+
+const ROLE_BADGES = {
+  STUDENT: { label: 'Student', variant: 'outline' },
+  STAFF: { label: 'Course Staff', variant: 'default' },
+  AI: { label: 'AI-generated', variant: 'warning' },
+} as const;
 
 export default function QuestionDetailPage() {
   const { courseId } = useCourse();
@@ -85,8 +92,8 @@ export default function QuestionDetailPage() {
               <div className="flex items-center justify-between gap-3 mb-2">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-primary">{post.author.display_name}</span>
-                  <Badge variant={post.author_role === 'STAFF' ? 'default' : 'outline'}>
-                    {post.author_role === 'STAFF' ? 'Course Staff' : 'Student'}
+                  <Badge variant={ROLE_BADGES[post.author_role].variant}>
+                    {ROLE_BADGES[post.author_role].label}
                   </Badge>
                   <Badge variant="outline">{post.kind === 'ANSWER' ? 'Answer' : 'Follow-up'}</Badge>
                 </div>
@@ -97,6 +104,7 @@ export default function QuestionDetailPage() {
                 )}
               </div>
               <p className="text-primary whitespace-pre-wrap">{post.body}</p>
+              {post.author_role === 'AI' && <AiAnswerNotes post={post} />}
             </CardContent>
           </Card>
         ))}
