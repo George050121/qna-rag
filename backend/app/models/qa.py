@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -119,7 +120,8 @@ class Post(Base):
 
     `author_role` snapshots the author's course role (STUDENT/STAFF) at the
     moment of posting, so a "staff answer" badge never retroactively changes
-    if that person's course access is later revoked or altered.
+    if that person's course access is later revoked or altered. AI marks an
+    answer the auto-answer task posted as the AI system user (A.1).
     """
 
     __tablename__ = "posts"
@@ -133,7 +135,7 @@ class Post(Base):
         String(36), ForeignKey("users.id"), nullable=False
     )
     author_role: Mapped[str] = mapped_column(
-        Enum("STUDENT", "STAFF", name="post_author_role"), nullable=False
+        Enum("STUDENT", "STAFF", "AI", name="post_author_role"), nullable=False
     )
     kind: Mapped[str] = mapped_column(
         Enum("ANSWER", "FOLLOWUP", name="post_kind"), nullable=False
@@ -153,3 +155,38 @@ class Post(Base):
     accepted_by: Mapped[User | None] = relationship(
         "User", foreign_keys=[accepted_by_user_id]
     )
+    citations: Mapped[list[PostCitation]] = relationship(
+        "PostCitation",
+        back_populates="post",
+        cascade="all, delete-orphan",
+        order_by="PostCitation.ordinal",
+    )
+
+
+class PostCitation(Base):
+    """
+    One source an AI answer was grounded in (docs/design-rag.md, A.2), in
+    retrieval order. `resource_id` is null for historical Q&A, which cites a
+    thread (`cited_question_id`) instead.
+
+    `resource_id` and `profile_id` point at T4's `resources` and
+    `ingestion_profiles`; the foreign keys are in migration 003, and the
+    ORM-level ForeignKey is added once those models are in this package.
+    """
+
+    __tablename__ = "post_citations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    post_id: Mapped[int] = mapped_column(
+        ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    resource_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    cited_question_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    profile_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str] = mapped_column(String(500), nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    similarity: Mapped[float] = mapped_column(Float, nullable=False)
+
+    post: Mapped[Post] = relationship("Post", back_populates="citations")

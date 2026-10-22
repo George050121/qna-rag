@@ -12,6 +12,9 @@ ADMIN user named "grader" whose password only staff know. Unlike the first
 admin this is applied on every startup, so a corrected hash takes effect on
 the next restart.
 
+On every startup it also creates or repairs the AI system user that AI
+answers are posted as (docs/design-rag.md, A.1).
+
 On a fresh database the schema doesn't exist until `alembic upgrade head`
 has been run, so this retries instead of crashing: startup blocks (with a
 log line every few seconds) until migrations land, then completes on its
@@ -31,13 +34,14 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from ..config import settings
 from ..database import AsyncSessionLocal
-from ..models.user import User
+from ..models.user import AI_USER_ID, User
 from .auth_service import hash_password
 
 logger = structlog.get_logger()
 
 RETRY_SECONDS = 5
 GRADER_USERNAME = "grader"
+AI_DISPLAY_NAME = "AI Assistant"
 
 
 def grader_password_hash() -> str | None:
@@ -62,11 +66,10 @@ def grader_password_hash() -> str | None:
 async def bootstrap_admin() -> None:
     create_admin = bool(settings.ADMIN_USERNAME and settings.ADMIN_PASSWORD)
     grader_hash = grader_password_hash()
-    if not create_admin and grader_hash is None:
-        return
 
     while True:
         try:
+            await _ensure_ai_user()
             if create_admin:
                 await _create_admin_if_missing()
             if grader_hash is not None:
@@ -130,3 +133,29 @@ async def _ensure_grader(password_hash: str) -> None:
             grader.role = "ADMIN"
         await db.commit()
         logger.info("grader_account_ready", username=GRADER_USERNAME)
+
+
+async def _ensure_ai_user() -> None:
+    """
+    The AI system user (A.1): global role USER, no password hash (so it can
+    never sign in), no netid, username or course access. Repaired on every
+    startup if someone changed it directly in the database.
+    """
+    async with AsyncSessionLocal() as db:
+        user = await db.get(User, AI_USER_ID)
+        if user is None:
+            db.add(User(id=AI_USER_ID, display_name=AI_DISPLAY_NAME, role="USER"))
+        elif (
+            user.display_name == AI_DISPLAY_NAME
+            and user.role == "USER"
+            and user.password_hash is None
+            and user.username is None
+        ):
+            return
+        else:
+            user.display_name = AI_DISPLAY_NAME
+            user.role = "USER"
+            user.password_hash = None
+            user.username = None
+        await db.commit()
+        logger.info("ai_user_ready", user_id=AI_USER_ID)

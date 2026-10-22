@@ -1,5 +1,6 @@
 from .course import Course, CourseRoster, UserCourseAccess
-from .qa import Category, Post, Question, QuestionCategory
+from .qa import Category, Post, PostCitation, Question, QuestionCategory
+from .rag import CourseRagSettings, RagRun
 from .user import User
 
 __all__ = [
@@ -10,5 +11,8 @@ __all__ = [
     "Question",
     "QuestionCategory",
     "Post",
+    "PostCitation",
+    "CourseRagSettings",
+    "RagRun",
     "User",
 ]

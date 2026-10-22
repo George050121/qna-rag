@@ -392,8 +392,10 @@ All four options need the citation URL computed when the answer is written. A po
 | Column | Meaning |
 |---|---|
 | `resource_id` | Nullable foreign key to `resources`, `ON DELETE SET NULL`; null for historical Q&A. Indexed, so C.6's count is `COUNT(DISTINCT post_id) … WHERE resource_id = ?`. |
-| `question_id` | Nullable; the cited thread, for historical Q&A |
+| `cited_question_id` | Nullable; the cited thread, for historical Q&A. Named apart from the post's own question so the two can't be confused (renamed from `question_id` on 2026-10-22, when it was built). |
 | `profile_id` | The ingestion profile the answer was retrieved from |
+
+**Labels** (built in `auto_answer.citation_label`): page title and section for syllabus and schedule (`Syllabus › Graded Component Details > Late Policy — Slip Days`), file and section for Markdown, file and page for PDFs (`lecture-10/slides.pdf, page 6`), the thread title for historical Q&A. The exact location is in the URL (C.4).
 
 **Decided by / date:** yding275, 2026-10-14
 

@@ -230,6 +230,13 @@ async def upload_staff(
 # ---------------------------------------------------------------------------
 
 
+def _reject_system_user(user: User) -> None:
+    # The AI system user can never get a password, a role or course access,
+    # and deleting it would orphan its posts (docs/design-rag.md, A.1).
+    if user.is_system:
+        raise ConflictError("This is a system account and can't be changed")
+
+
 @router.get("/users", response_model=list[UserResponse])
 async def list_users(
     _: Annotated[User, Depends(require_admin)],
@@ -294,6 +301,7 @@ async def get_user(
                 "role",
                 "created_at",
                 "last_login",
+                "is_system",
             ]
         },
         "course_access": course_access,
@@ -310,6 +318,7 @@ async def update_user(
     user = await db.get(User, user_id)
     if not user:
         raise NotFoundError(f"User {user_id} not found")
+    _reject_system_user(user)
     if body.username is not None:
         existing = await db.execute(
             select(User).where(User.username == body.username, User.id != user_id)
@@ -337,6 +346,7 @@ async def delete_user(
     user = await db.get(User, user_id)
     if not user:
         raise NotFoundError(f"User {user_id} not found")
+    _reject_system_user(user)
     if user.role == "ADMIN":
         raise ConflictError("Cannot delete an admin account")
     await db.delete(user)
@@ -357,6 +367,7 @@ async def grant_course_access(
     user = await db.get(User, user_id)
     if not user:
         raise NotFoundError(f"User {user_id} not found")
+    _reject_system_user(user)
     course = await db.get(Course, body.course_id)
     if not course:
         raise NotFoundError(f"Course {body.course_id} not found")

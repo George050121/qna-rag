@@ -35,6 +35,15 @@ def serialize_post(post: Post) -> dict:
         "is_accepted": post.is_accepted,
         "accepted_by": author_summary(post.accepted_by) if post.accepted_by else None,
         "accepted_at": post.accepted_at,
+        "citations": [
+            {
+                "resource_type": c.resource_type,
+                "label": c.label,
+                "url": c.url,
+                "similarity": c.similarity,
+            }
+            for c in post.citations
+        ],
         "created_at": post.created_at,
     }
 
@@ -78,6 +87,7 @@ def _question_load_options():
         selectinload(Question.category_links).selectinload(QuestionCategory.category),
         selectinload(Question.posts).selectinload(Post.author),
         selectinload(Question.posts).selectinload(Post.accepted_by),
+        selectinload(Question.posts).selectinload(Post.citations),
     )
 
 
