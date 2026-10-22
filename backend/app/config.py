@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # Retrieval and generation (D.8). Identical on every call, so none of
     # them becomes an extra comparison axis.
     RAG_TOP_K: int = 5
+    # Auto-answer tasks waiting at once before new ones are skipped (E.1)
+    RAG_MAX_PENDING_ANSWERS: int = 20
     OLLAMA_NUM_CTX: int = 4096
     OLLAMA_NUM_PREDICT: int = 384
     OLLAMA_TEMPERATURE: float = 0.0
