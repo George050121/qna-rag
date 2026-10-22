@@ -62,7 +62,7 @@ class Settings(BaseSettings):
 
     # Defaults for a course's live auto-answer settings (D.7); keep these
     # equal to the baseline in eval/configs.json.
-    RAG_DEFAULT_THRESHOLD: float = 0.65
+    RAG_DEFAULT_THRESHOLD: float = 0.45
     RAG_DEFAULT_MODEL: str = "qwen2.5:1.5b"
     RAG_DEFAULT_SYSTEM_PROMPT: str = (
         "Only use the information provided in the tagged context to answer "

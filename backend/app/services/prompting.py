@@ -16,9 +16,13 @@ RESOURCE_TYPES = ("syllabus", "schedule", "repo_markdown", "repo_pdf", "historic
 # Lowercased substrings that mark an answer as a refusal. Auto-answering
 # posts nothing for these and records `declined`; /rag/compare returns the
 # answer unchanged. A heuristic: extend it from the answers kept in rag_runs.
+# "not contain" also covers "do not" and "does not". A partial answer ("the
+# materials do not cover where the exam is held") is deliberately not a
+# refusal: it still answers the rest of the question.
 REFUSAL_PHRASES = (
-    "does not contain enough information",
+    "not contain enough information",
     "doesn't contain enough information",
+    "don't contain enough information",
     "not enough information",
     "cannot answer",
     "can't answer",

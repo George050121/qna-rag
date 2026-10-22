@@ -270,6 +270,21 @@ def test_question_text_joins_title_and_body():
         ("I don’t know.", True),
         ("I cannot answer that from the material provided.", True),
         ("You have three slip days for the term.", False),
+        # Real qwen2.5 answers to the T6 prompt variants (2026-10-22)
+        (
+            "The course materials do not contain enough information to answer this.",
+            True,
+        ),
+        ("The course materials don’t contain enough information.", True),
+        (
+            "You get 5 slip days. The course materials do not cover where the final exam is held.",
+            False,
+        ),
+        (
+            "Based on the information provided in the syllabus, you get 5 slip days. However, the "
+            "syllabus does not provide information about where the final exam is held.",
+            False,
+        ),
     ],
 )
 def test_is_refusal(answer, expected):
