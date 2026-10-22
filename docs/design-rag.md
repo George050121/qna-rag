@@ -457,7 +457,8 @@ Whatever is chosen has to be done in **both** `frontend/student/src/pages/Questi
 
 **Decision: L1. L3 can come with T8's theme tokens; no question-list indicator for now.** Details settled after the Goldfish test:
 - The badge reads "AI-generated" in both apps.
-- While the answer isn't accepted, the disclaimer reads "Generated automatically from course materials. It may be wrong; check the sources." Once staff accept it, the line changes to "Checked by course staff.", so the post never says both "may be wrong" and "verified".
+- While the answer isn't accepted, the student app's note reads "Written automatically and not yet checked by staff, so it may be wrong; check the sources below. Still stuck? Post a follow-up." ("check the sources" only when there are any). The staff app's note asks staff to mark it verified or post a correcting answer. Once staff accept it the note goes away, since the header already says "Verified by staff", so the post never says both "may be wrong" and "verified". (Revised 2026-10-22 with T8's AI surfaces: the earlier "Checked by course staff." line repeated the header.)
+- The badge has its own violet `ai` color token and a sparkle icon, and the card a violet left stripe (green once verified), so the label doesn't rely on color alone. Each source shows its kind ("PDF", "Past question") unless the label already starts with it.
 - Citations are listed under the body as links named by their `label`. Similarity scores are shown in the staff app only.
 - Each app rewrites a historical Q&A citation's `/student/` path to its own base path when it renders it, so a staff member stays in the staff app.
 
