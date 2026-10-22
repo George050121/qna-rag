@@ -10,6 +10,9 @@
  * Light is "paper and ink": warm paper, near-black ink, Prussian-blue accent.
  * Dark is "lamplight": warm charcoal rather than blue-slate, ivory text,
  * brass accent.
+ *
+ * --ai marks AI-generated posts. Violet is a hue neither theme uses elsewhere,
+ * so it can't be read as staff (accent) or as a warning.
  */
 :root,
 [data-theme='light'] {
@@ -30,6 +33,7 @@
   --danger-fg: 251 249 244;
   --success: 40 98 52;
   --warning: 128 82 0;
+  --ai: 104 58 140;
 }
 
 [data-theme='dark'] {
@@ -50,6 +54,7 @@
   --danger-fg: 22 20 16;
   --success: 143 199 154;
   --warning: 236 146 82;
+  --ai: 190 160 236;
 }
 
 @layer base {
