@@ -69,7 +69,9 @@ reach the course picker.
 | `POST /courses/{id}/questions/{qid}/reopen` | staff | |
 
 Every write that changes a thread returns the full updated `QuestionDetail`,
-so the frontend can redraw the thread from the response.
+so the frontend can redraw the thread from the response. Accept, close and
+reopen also queue `ingestion.run_thread_reindex` after their commit, so the
+thread's historical Q&A entry follows it (docs/design-rag.md, E.4).
 
 ## `admin.py`: courses, rosters, staff and users
 
@@ -89,6 +91,7 @@ default) before the roster or staff service parses them.
 | Endpoint | Notes |
 |---|---|
 | `GET`, `POST /courses/{id}/rag/profiles` | `POST` validates the model against `INFINITY_ENDPOINTS` and every chunk `size` against `max_embed_tokens` (422); 409 on a duplicate name. There's no edit endpoint (D.5). |
+| `POST /courses/{id}/rag/profiles/{pid}/backfill` | **202**. Re-ingests every resource and the historical Q&A into one profile; 409 if it's frozen. Creating a profile does this automatically. |
 | `GET /courses/{id}/rag/resources` | Every resource with its `sync_status` |
 | `POST /courses/{id}/rag/resources` | Registers a syllabus or schedule page by URL and returns **202**. The URL is checked first (422 for a non-public host); 409 if the course has no unfrozen profile. It commits, then queues `services.ingestion.run_ingestion`. |
 | `GET /courses/{id}/rag/resources/{rid}` | Poll this until `sync_status` is `DONE` or `FAILED` |

@@ -1485,7 +1485,20 @@ sizes are counted in tokens of ONE reference tokenizer (MiniLM's), in every prof
 
 **Why one reference tokenizer.** The draft counted sizes in each profile's own tokenizer. The Goldfish test pointed out that `embedding-alt` would then cut different chunks from the same `size`, so the embedding comparison would change chunking too, and stop being one-factor. Counting in MiniLM's tokens gives `sliding-window` and `embedding-alt` identical chunks. Each chunk is then also checked against the profile model's own `max_embed_tokens` with that model's tokenizer, and truncated (with a warning) if it doesn't fit. That can't happen for gte-Qwen2, whose limit is far larger.
 
-**Baseline values:** `sliding-window` uses `size` 200 and `overlap` 40, under MiniLM's 256-token limit with room for the 2 special tokens. The `type-tailored` values are still open (Open items #1), due with that profile on Oct 20.
+**Baseline values:** `sliding-window` uses `size` 200 and `overlap` 40, under MiniLM's 256-token limit with room for the 2 special tokens.
+
+**`type-tailored` values (decided 2026-10-22, jyu448).** Measured first on the sample data: how often each type's structural units exceed 200 tokens (only then does a fallback run), and how similar neighbouring sentences are under MiniLM (for markdown and PDF, neighbouring lines):
+
+| Type | Units over 200 tokens | Largest | Neighbour similarity: median (10th–90th pct.) | Fallback | Why |
+|---|---|---|---|---|---|
+| syllabus | 6 of 27 | 653 | 0.30 (0.08–0.63) | **semantic**, threshold 0.25, `max_size` 200, overflow 200/40 | Prose whose topic drifts inside long sections; cutting where it changes keeps each policy in one chunk. 0.25 sits just under the median, so it cuts at topic shifts, not between every sentence. |
+| schedule | 6 of 46 | 300 | 0.16 (0.03–0.38) | **sliding window 250/30** | Neighbouring lines are mostly unrelated (readings, quizzes, due dates), so semantic would cut almost every line. A larger window keeps most dated entries (215–300 tokens) whole; 250 still fits MiniLM's 254. |
+| repo_markdown | 15 of 65 | 786 | 0.33 (0.14–0.55) | **semantic**, threshold 0.25, `max_size` 200, overflow 200/40 | The type that needs a fallback most: long sections mixing tasks, tables and rules. |
+| repo_pdf | 0 of 19 | 161 | 0.12 | **sliding window 200/40** (baseline) | Every slide fits one chunk, so the fallback never runs; changing it would be a choice with nothing to justify it. |
+
+Semantic units are sentences (lines in markdown and slides), embedded with MiniLM; neighbours merge while their cosine similarity is at least the threshold. The threshold is a starting point, not tuned: the T6 comparison shows whether it helps.
+
+**`embedding-alt` values:** sliding window 200/40 as in the baseline; `Alibaba-NLP/gte-Qwen2-1.5B-instruct` at the revision pinned in B.6, whose `1_Pooling/config.json` sets last-token pooling (read by Infinity). Its model card gives a query instruction and none for documents, so `query_prefix` is `Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ` and `document_prefix` is empty. `max_embed_tokens` is 8192 (the model allows 32,768; our inputs are far shorter).
 
 #### Structural units per resource type
 
@@ -1976,7 +1989,7 @@ The dates and owners come from `docs/schedule.md`. Each step ends with how to co
 1. Shallow clone with `GITLAB_TOKEN` (C.4); markdown sections with line ranges; PDF pages (C.3, D.5).
 2. ~~Upload with `source_base`, the zip cleanup and limits, and the path preview (C.4).~~ Done 2026-10-22 (backend; the staff page is still to build).
 3. ~~The file endpoint, the `file_session` cookie and the markdown line viewer (C.4).~~ Done 2026-10-22. Uploading `eval/sample_data/` (both pages, and the repository as one zip) put all six `expected_source` paths into the links; a member opens each kind of file, a non-member gets 404, no cookie gets the 401 page.
-4. Historical Q&A pairs using E.4's rules, with the truncation warning (C.7).
+4. ~~Historical Q&A pairs using E.4's rules, with the truncation warning (C.7).~~ Done 2026-10-22: `services/historical_qa.py`; accept, unaccept, close and reopen re-index the thread; a new profile is backfilled with every resource and thread (D.5), and `POST …/rag/profiles/{id}/backfill` does it on request. Every input is cut to the profile model's limit with its own tokenizer before embedding (C.7). On the seeded course, q12 and q13 retrieve their threads first (similarity 0.51 and 0.84 with MiniLM) and q14 matches nothing above 0.19.
 5. Re-sync (C.6), moved here from Oct 17: record the old ids, write the new chunks, delete the old ids; 409 for a frozen profile or a sync already queued or running.
 6. **Confirm:**
    - Upload all of `eval/sample_data/`; every `expected_source` path appears in its files' links.

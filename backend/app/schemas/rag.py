@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -14,7 +14,6 @@ class SlidingWindow(BaseModel):
     """Sizes are counted in the reference (MiniLM) tokenizer's tokens."""
 
     model_config = ConfigDict(extra="forbid")
-    # The semantic fallback is added with the type-tailored profile (Oct 20).
     kind: Literal["sliding_window"]
     size: int = Field(..., gt=0, le=8192)
     overlap: int = Field(..., ge=0)
@@ -26,15 +25,44 @@ class SlidingWindow(BaseModel):
         return self
 
 
+class Overflow(BaseModel):
+    """The sliding window for a semantic span longer than `max_size`."""
+
+    model_config = ConfigDict(extra="forbid")
+    size: int = Field(..., gt=0, le=8192)
+    overlap: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def check_overlap(self) -> Overflow:
+        if self.overlap >= self.size:
+            raise ValueError("overflow.overlap must be smaller than overflow.size")
+        return self
+
+
+class Semantic(BaseModel):
+    """Sentence units embedded with MiniLM; neighbours merge while their cosine
+    similarity stays at or above the threshold (T6 axis 1, D.5)."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["semantic"]
+    unit: Literal["sentence"] = "sentence"
+    similarity_threshold: float = Field(..., ge=0.0, le=1.0)
+    max_size: int = Field(..., gt=0, le=8192)
+    overflow: Overflow
+
+
+Fallback = Annotated[Union[SlidingWindow, Semantic], Field(discriminator="kind")]
+
+
 class ChunkingConfig(BaseModel):
     """The fallback chunker per resource type. Historical Q&A has no entry:
     a pair is never chunked (C.7)."""
 
     model_config = ConfigDict(extra="forbid")
-    syllabus: SlidingWindow
-    schedule: SlidingWindow
-    repo_markdown: SlidingWindow
-    repo_pdf: SlidingWindow
+    syllabus: Fallback
+    schedule: Fallback
+    repo_markdown: Fallback
+    repo_pdf: Fallback
 
 
 class ProfileCreate(BaseModel):

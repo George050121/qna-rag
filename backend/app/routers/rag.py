@@ -35,7 +35,7 @@ from ..schemas.rag import (
 )
 from ..services import file_store, qa_service, vector_store
 from ..services.citations import citation_url
-from ..services.ingestion import run_ingestion
+from ..services.ingestion import run_ingestion, run_profile_backfill
 from ..services.tokens import SPECIAL_TOKENS, count_tokens
 from ..services.url_fetch import FetchError, check_url
 
@@ -85,6 +85,7 @@ async def list_profiles(
 async def create_profile(
     course_id: int,
     body: ProfileCreate,
+    background: BackgroundTasks,
     member: Annotated[CourseMember, Depends(require_course_staff)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> IngestionProfile:
@@ -102,12 +103,19 @@ async def create_profile(
     )
     limit = body.max_embed_tokens - prefix_tokens - SPECIAL_TOKENS
     for resource_type, fallback in body.chunking.model_dump().items():
-        if fallback["size"] > limit:
-            raise InvalidRequestError(
-                f"chunking.{resource_type}.size is {fallback['size']} tokens, but at "
-                f"most {limit} fit in max_embed_tokens after the prefix and the "
-                f"{SPECIAL_TOKENS} special tokens"
-            )
+        sizes = {"size": fallback.get("size")}
+        if fallback["kind"] == "semantic":
+            sizes = {
+                "max_size": fallback["max_size"],
+                "overflow.size": fallback["overflow"]["size"],
+            }
+        for field_name, size in sizes.items():
+            if size > limit:
+                raise InvalidRequestError(
+                    f"chunking.{resource_type}.{field_name} is {size} tokens, but at "
+                    f"most {limit} fit in max_embed_tokens after the prefix and the "
+                    f"{SPECIAL_TOKENS} special tokens"
+                )
 
     profile = IngestionProfile(
         course_id=course_id,
@@ -126,8 +134,29 @@ async def create_profile(
         raise ConflictError(f"A profile named {body.name!r} already exists")
     await db.commit()
     await db.refresh(profile)
+    # A new profile gets every resource of the course and its historical Q&A
+    # (D.5), so profiles don't silently differ in content.
+    background.add_task(run_profile_backfill, profile.id)
     logger.info("ingestion_profile_created", course_id=course_id, name=body.name)
     return profile
+
+
+@router.post("/courses/{course_id}/rag/profiles/{profile_id}/backfill", status_code=202)
+async def backfill_profile(
+    course_id: int,
+    profile_id: int,
+    background: BackgroundTasks,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict:
+    """Re-ingest every resource and the historical Q&A into one profile:
+    for a profile created before a resource, or to rebuild after a lost volume.
+    Refused for a frozen profile (D.1)."""
+    profile = await _get_profile(db, course_id, profile_id)
+    if profile.frozen:
+        raise ConflictError("This profile is frozen; unfreeze it first")
+    background.add_task(run_profile_backfill, profile.id)
+    return {"queued": True}
 
 
 async def _get_profile(

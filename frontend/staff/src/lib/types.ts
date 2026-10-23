@@ -85,6 +85,16 @@ export interface SlidingWindow {
   overlap: number;
 }
 
+export interface SemanticChunker {
+  kind: 'semantic';
+  unit: 'sentence';
+  similarity_threshold: number;
+  max_size: number;
+  overflow: { size: number; overlap: number };
+}
+
+export type Fallback = SlidingWindow | SemanticChunker;
+
 export interface IngestionProfile {
   id: number;
   course_id: number;
@@ -93,7 +103,7 @@ export interface IngestionProfile {
   query_prefix: string;
   document_prefix: string;
   max_embed_tokens: number;
-  chunking: Record<string, SlidingWindow>;
+  chunking: Record<string, Fallback>;
   frozen: boolean;
   collection_name: string;
   created_at: string;

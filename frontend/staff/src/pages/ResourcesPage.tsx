@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useCourse } from '../lib/CourseContext';
 import type {
   CourseResource,
+  Fallback,
   IngestionProfile,
   ResourceChunk,
   CourseResourceType,
@@ -14,6 +15,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { Textarea } from '../components/ui/textarea';
 
 // Course resources and ingestion profiles (docs/design-rag.md, C.4 and D.5).
 // T6: the sample data is ingested "through your own staff UI", by upload.
@@ -30,6 +32,20 @@ const selectClass =
 
 function errorText(err: unknown, fallback: string) {
   return err instanceof Error ? err.message : fallback;
+}
+
+const CHUNK_TYPES = ['syllabus', 'schedule', 'repo_markdown', 'repo_pdf'] as const;
+
+function describe(f: Fallback | undefined) {
+  if (!f) return '?';
+  if (f.kind === 'sliding_window') return `window ${f.size}/${f.overlap}`;
+  return `semantic ≥${f.similarity_threshold}, max ${f.max_size}`;
+}
+
+function chunkingSummary(chunking: Record<string, Fallback>) {
+  const parts = CHUNK_TYPES.map((t) => describe(chunking[t]));
+  if (parts.every((p) => p === parts[0])) return `all types: ${parts[0]} tokens`;
+  return CHUNK_TYPES.map((t, i) => `${t}: ${parts[i]}`).join(' · ');
 }
 
 function StatusBadge({ status }: { status: SyncStatus }) {
@@ -60,8 +76,22 @@ function ProfilesCard({
   const [overlap, setOverlap] = useState(40);
   const [docPrefix, setDocPrefix] = useState('');
   const [queryPrefix, setQueryPrefix] = useState('');
+  const [perType, setPerType] = useState(false);
+  const [chunkingJson, setChunkingJson] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [queued, setQueued] = useState<number | null>(null);
+
+  async function backfill(profileId: number) {
+    setError('');
+    try {
+      await api.post(`/courses/${courseId}/rag/profiles/${profileId}/backfill`);
+      setQueued(profileId);
+      setTimeout(() => void onChange(), 1500);
+    } catch (err) {
+      setError(errorText(err, 'Failed to queue the re-ingest'));
+    }
+  }
 
   useEffect(() => {
     api
@@ -73,24 +103,29 @@ function ProfilesCard({
       .catch(() => setModels([]));
   }, [courseId]);
 
+  function uniform(): Record<string, Fallback> {
+    const fallback: Fallback = { kind: 'sliding_window', size, overlap };
+    return Object.fromEntries(CHUNK_TYPES.map((t) => [t, fallback]));
+  }
+
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError('');
-    const fallback = { kind: 'sliding_window', size, overlap };
     try {
+      let chunking: Record<string, Fallback>;
+      try {
+        chunking = perType ? JSON.parse(chunkingJson) : uniform();
+      } catch {
+        throw new Error('The per-type chunking settings are not valid JSON');
+      }
       await api.post(`/courses/${courseId}/rag/profiles`, {
         name,
         embedding_model: model,
         max_embed_tokens: maxTokens,
         document_prefix: docPrefix,
         query_prefix: queryPrefix,
-        chunking: {
-          syllabus: fallback,
-          schedule: fallback,
-          repo_markdown: fallback,
-          repo_pdf: fallback,
-        },
+        chunking,
       });
       setOpen(false);
       await onChange();
@@ -126,15 +161,25 @@ function ProfilesCard({
             <li key={p.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="font-semibold text-primary">{p.name}</span>
               <span className="text-secondary">{p.embedding_model}</span>
-              <span className="text-muted">
-                chunks {p.chunking.syllabus?.size ?? '?'} / overlap{' '}
-                {p.chunking.syllabus?.overlap ?? '?'} tokens
-              </span>
-              {p.frozen && <Badge variant="outline">Frozen</Badge>}
+              <span className="text-muted">{chunkingSummary(p.chunking)}</span>
+              {p.frozen ? (
+                <Badge variant="outline">Frozen</Badge>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto"
+                  title="Ingest every resource and the course's resolved Q&A threads into this profile again"
+                  onClick={() => void backfill(p.id)}
+                >
+                  {queued === p.id ? 'Queued' : 'Re-ingest'}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
 
+        {error && !open && <p className="text-danger text-sm">{error}</p>}
         {open && (
           <form onSubmit={create} className="grid grid-cols-2 gap-3 pt-2 border-t border-line-muted">
             <label className="col-span-2 text-sm text-secondary">
@@ -156,21 +201,49 @@ function ProfilesCard({
               <Input type="number" min={1} value={maxTokens} onChange={(e) => setMaxTokens(Number(e.target.value))} />
             </label>
             <span />
-            <label className="text-sm text-secondary">
-              Chunk size (tokens)
-              <Input type="number" min={1} value={size} onChange={(e) => setSize(Number(e.target.value))} />
+            <label className="col-span-2 flex items-center gap-2 text-sm text-secondary">
+              <input
+                type="checkbox"
+                checked={perType}
+                onChange={(e) => {
+                  setPerType(e.target.checked);
+                  if (e.target.checked && !chunkingJson) setChunkingJson(JSON.stringify(uniform(), null, 2));
+                }}
+              />
+              Different fallback chunker per resource type (sliding window or semantic)
             </label>
-            <label className="text-sm text-secondary">
-              Overlap (tokens)
-              <Input type="number" min={0} value={overlap} onChange={(e) => setOverlap(Number(e.target.value))} />
-            </label>
-            <label className="text-sm text-secondary">
+            {perType ? (
+              <label className="col-span-2 text-sm text-secondary">
+                Chunking per type (JSON). Semantic:{' '}
+                <code className="text-xs">
+                  {'{"kind": "semantic", "similarity_threshold": 0.25, "max_size": 200, "overflow": {"size": 200, "overlap": 40}}'}
+                </code>
+                <Textarea
+                  className="font-mono text-xs"
+                  rows={14}
+                  value={chunkingJson}
+                  onChange={(e) => setChunkingJson(e.target.value)}
+                />
+              </label>
+            ) : (
+              <>
+                <label className="text-sm text-secondary">
+                  Chunk size (tokens)
+                  <Input type="number" min={1} value={size} onChange={(e) => setSize(Number(e.target.value))} />
+                </label>
+                <label className="text-sm text-secondary">
+                  Overlap (tokens)
+                  <Input type="number" min={0} value={overlap} onChange={(e) => setOverlap(Number(e.target.value))} />
+                </label>
+              </>
+            )}
+            <label className="col-span-2 text-sm text-secondary">
               Document prefix (optional)
               <Input value={docPrefix} onChange={(e) => setDocPrefix(e.target.value)} />
             </label>
-            <label className="text-sm text-secondary">
-              Query prefix (optional)
-              <Input value={queryPrefix} onChange={(e) => setQueryPrefix(e.target.value)} />
+            <label className="col-span-2 text-sm text-secondary">
+              Query prefix (optional; can span lines, e.g. gte-Qwen2's instruction)
+              <Textarea rows={2} className="font-mono text-xs" value={queryPrefix} onChange={(e) => setQueryPrefix(e.target.value)} />
             </label>
             {error && <p className="col-span-2 text-danger text-sm">{error}</p>}
             <div className="col-span-2">

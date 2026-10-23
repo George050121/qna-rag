@@ -31,12 +31,19 @@ from sqlalchemy import select, update
 from ..database import AsyncSessionLocal
 from ..models.rag import IngestionProfile
 from ..models.resource import Resource, ResourceFile
-from . import citations, file_store
-from .chunking import Chunk, chunk_markdown, chunk_page, chunk_pdf, pdf_pages
+from . import citations, file_store, historical_qa
+from .chunking import (
+    Chunk,
+    EmbedUnits,
+    chunk_markdown,
+    chunk_page,
+    chunk_pdf,
+    pdf_pages,
+)
 from .citations import Fragment
-from .embeddings import embed
+from .embeddings import embed, endpoint_for
 from .html_extract import Page, parse_page
-from .tokens import count_tokens
+from .tokens import REFERENCE_MODEL, count_tokens, truncate_for_model
 from .url_fetch import FetchError, fetch
 from .vector_store import CollectionWriter
 
@@ -137,16 +144,42 @@ def chunk_metadata(
     return meta
 
 
+def _minilm_units() -> EmbedUnits:
+    """Embeds sentence units for semantic chunking, always with MiniLM (D.5),
+    so chunk boundaries don't depend on the profile's embedding model.
+    Synchronous: chunking runs in a worker thread. Repeated units are
+    embedded once."""
+    cache: dict[str, list[float]] = {}
+    url = endpoint_for(REFERENCE_MODEL) + "/embeddings"
+
+    def embed_units(texts: list[str]) -> list[list[float]]:
+        missing = list(dict.fromkeys(t for t in texts if t not in cache))
+        with httpx.Client(timeout=EMBED_TIMEOUT) as client:
+            for i in range(0, len(missing), 64):
+                batch = missing[i : i + 64]
+                inputs = [truncate_for_model(t, REFERENCE_MODEL, 256) for t in batch]
+                response = client.post(
+                    url, json={"model": REFERENCE_MODEL, "input": inputs}
+                )
+                response.raise_for_status()
+                data = sorted(response.json()["data"], key=lambda d: d["index"])
+                cache.update(zip(batch, (d["embedding"] for d in data)))
+        return [cache[t] for t in texts]
+
+    return embed_units
+
+
 def _prepare(
     resource: Resource, docs: list[_Document], chunking: dict
 ) -> tuple[list[str], list[dict]]:
     """Every chunk of every document, with its metadata, for one profile."""
+    embed_units = _minilm_units()
     texts: list[str] = []
     metadatas: list[dict] = []
     for doc in docs:
         fallback = chunking[doc.resource_type]
         if doc.page is not None:
-            chunks = chunk_page(doc.page, fallback, count_tokens)
+            chunks = chunk_page(doc.page, fallback, count_tokens, embed_units)
             search = citations.document(doc.page)
             for chunk in chunks:
                 fragment = citations.choose_fragment(doc.page, chunk, search)
@@ -155,10 +188,14 @@ def _prepare(
             continue
         if doc.resource_type == "repo_markdown":
             located = chunk_markdown(
-                doc.text, doc.rel_path or resource.title, fallback, count_tokens
+                doc.text,
+                doc.rel_path or resource.title,
+                fallback,
+                count_tokens,
+                embed_units,
             )
         else:
-            located = chunk_pdf(doc.pages, fallback, count_tokens)
+            located = chunk_pdf(doc.pages, fallback, count_tokens, embed_units)
         for chunk in located:
             meta = _base_metadata(resource, doc, chunk.section_path, chunk.text)
             meta.update(
@@ -175,16 +212,18 @@ def _prepare(
     return texts, metadatas
 
 
-async def _ingest_into_profile(
-    resource: Resource, docs: list[_Document], profile: IngestionProfile
-) -> int:
-    texts, metadatas = await asyncio.to_thread(
-        _prepare, resource, docs, profile.chunking
-    )
+async def _replace_entries(
+    profile: IngestionProfile, where: dict, texts: list[str], metadatas: list[dict]
+) -> tuple[int, int]:
+    """Replace the profile's entries matching `where` with these (C.6).
 
+    Records the old ids first, writes the new entries under random ids, then
+    deletes only the recorded ids: new entries match `where` too. A chunk
+    whose content_hash is unchanged reuses its stored vector. Returns
+    (embedded, replaced).
+    """
     writer = await asyncio.to_thread(CollectionWriter, profile.collection_name)
-    # Recorded BEFORE writing: new chunks share the resource_id (C.6).
-    old = await asyncio.to_thread(writer.resource_entries, resource.id)
+    old = await asyncio.to_thread(writer.entries, where)
     old_ids = list(old["ids"])
     reuse = {}
     if old_ids and old.get("embeddings") is not None:
@@ -192,8 +231,18 @@ async def _ingest_into_profile(
             reuse[meta["content_hash"]] = [float(x) for x in vector]
 
     missing = [i for i, m in enumerate(metadatas) if m["content_hash"] not in reuse]
+    # Only the embedded text is cut to the model's limit; the stored text,
+    # which the prompt and the citation use, stays whole (C.7).
+    to_embed = await asyncio.to_thread(
+        lambda: [
+            truncate_for_model(
+                texts[i], profile.embedding_model, profile.max_embed_tokens
+            )
+            for i in missing
+        ]
+    )
     vectors = await _embed_all(
-        profile.embedding_model, [texts[i] for i in missing], profile.document_prefix
+        profile.embedding_model, to_embed, profile.document_prefix
     )
     fresh = dict(zip(missing, vectors))
     embeddings = [
@@ -210,15 +259,26 @@ async def _ingest_into_profile(
         await asyncio.to_thread(writer.delete, new_ids)
         raise
     await asyncio.to_thread(writer.delete, old_ids)
+    return len(missing), len(old_ids)
 
+
+async def _ingest_into_profile(
+    resource: Resource, docs: list[_Document], profile: IngestionProfile
+) -> int:
+    texts, metadatas = await asyncio.to_thread(
+        _prepare, resource, docs, profile.chunking
+    )
+    embedded, replaced = await _replace_entries(
+        profile, {"resource_id": resource.id}, texts, metadatas
+    )
     logger.info(
         "resource_ingested",
         resource_id=resource.id,
         profile=profile.name,
         files=len(docs),
         chunks=len(texts),
-        embedded=len(missing),
-        replaced=len(old_ids),
+        embedded=embedded,
+        replaced=replaced,
         fragments_none=sum(m["frag_status"] == "none" for m in metadatas),
         fragments_trimmed=sum(m["frag_status"] == "trimmed" for m in metadatas),
     )
@@ -270,8 +330,21 @@ async def _load_upload(db, resource: Resource) -> list[_Document]:
     return await asyncio.to_thread(_parse_stored, resource, files)
 
 
-async def _ingest(db, resource: Resource) -> list[str]:
-    """Ingest into every unfrozen profile; return per-profile failures."""
+async def _unfrozen_profiles(
+    db, course_id: int, profile_id: int | None = None
+) -> list[IngestionProfile]:
+    query = select(IngestionProfile).where(
+        IngestionProfile.course_id == course_id, IngestionProfile.frozen.is_(False)
+    )
+    if profile_id is not None:
+        query = query.where(IngestionProfile.id == profile_id)
+    result = await db.execute(query.order_by(IngestionProfile.id))
+    return list(result.scalars().all())
+
+
+async def _ingest(db, resource: Resource, profile_id: int | None = None) -> list[str]:
+    """Ingest into every unfrozen profile (or just `profile_id`); return
+    per-profile failures."""
     if resource.provided_via == "URL":
         docs = await _load_url(resource)
     else:
@@ -282,15 +355,7 @@ async def _ingest(db, resource: Resource) -> list[str]:
     ):
         raise IngestionError("No text was found in the uploaded or fetched content")
 
-    result = await db.execute(
-        select(IngestionProfile)
-        .where(
-            IngestionProfile.course_id == resource.course_id,
-            IngestionProfile.frozen.is_(False),
-        )
-        .order_by(IngestionProfile.id)
-    )
-    profiles = result.scalars().all()
+    profiles = await _unfrozen_profiles(db, resource.course_id, profile_id)
     if not profiles:
         raise IngestionError("The course has no unfrozen ingestion profile")
 
@@ -306,32 +371,105 @@ async def _ingest(db, resource: Resource) -> list[str]:
     return failures
 
 
-async def run_ingestion(resource_id: int) -> None:
-    """The background job for one resource."""
+async def run_ingestion(resource_id: int, profile_id: int | None = None) -> None:
+    """The background job for one resource, into every unfrozen profile or
+    just `profile_id`."""
     async with _lock:
         async with AsyncSessionLocal() as db:
-            resource = await db.get(Resource, resource_id)
-            if resource is None:
+            await _run_resource(db, resource_id, profile_id)
+
+
+async def _run_resource(db, resource_id: int, profile_id: int | None) -> None:
+    resource = await db.get(Resource, resource_id)
+    if resource is None:
+        return
+    resource.sync_status = "RUNNING"
+    resource.sync_error = None
+    await db.commit()
+
+    try:
+        failures = await _ingest(db, resource, profile_id)
+    except (FetchError, IngestionError) as exc:
+        failures = [str(exc)]
+    except Exception as exc:
+        logger.exception("resource_ingest_error", resource_id=resource_id)
+        failures = [f"Unexpected error: {exc}"]
+
+    resource.sync_status = "FAILED" if failures else "DONE"
+    resource.sync_error = "; ".join(failures)[:4000] or None
+    if not failures:
+        resource.last_synced_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    await db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Historical Q&A (C.2, E.4) and new-profile backfill (D.5)
+# ---------------------------------------------------------------------------
+
+
+async def _write_pairs(
+    profile: IngestionProfile, where: dict, pairs: list[historical_qa.ThreadPair]
+) -> None:
+    metadatas = [historical_qa.pair_metadata(p) for p in pairs]
+    embedded, replaced = await _replace_entries(
+        profile, where, [p.text for p in pairs], metadatas
+    )
+    logger.info(
+        "history_ingested",
+        profile=profile.name,
+        threads=len(pairs),
+        embedded=embedded,
+        replaced=replaced,
+    )
+
+
+async def _sync_history(db, profile: IngestionProfile) -> None:
+    """Replace the profile's whole historical Q&A copy with the course's
+    qualifying threads, embedded with the profile's own model (C.2)."""
+    pairs = await historical_qa.course_pairs(db, profile.course_id)
+    await _write_pairs(profile, {"resource_type": "historical_qa"}, pairs)
+
+
+async def run_thread_reindex(course_id: int, question_id: int) -> None:
+    """After accept, unaccept, close or reopen: replace the thread's entry in
+    every unfrozen profile, or remove it if the thread no longer qualifies
+    (E.4). Frozen profiles are skipped, which is what keeps an evaluated
+    profile's history fixed (D.1)."""
+    async with _lock:
+        async with AsyncSessionLocal() as db:
+            pair = await historical_qa.thread_pair(db, course_id, question_id)
+            for profile in await _unfrozen_profiles(db, course_id):
+                try:
+                    await _write_pairs(
+                        profile, {"question_id": question_id}, [pair] if pair else []
+                    )
+                except Exception:
+                    logger.exception(
+                        "thread_reindex_failed",
+                        question_id=question_id,
+                        profile=profile.name,
+                    )
+
+
+async def run_profile_backfill(profile_id: int) -> None:
+    """Fill a profile with every resource of its course and the course's
+    historical Q&A (D.5). Runs when a profile is created, and on request."""
+    async with _lock:
+        async with AsyncSessionLocal() as db:
+            profile = await db.get(IngestionProfile, profile_id)
+            if profile is None or profile.frozen:
                 return
-            resource.sync_status = "RUNNING"
-            resource.sync_error = None
-            await db.commit()
-
+            result = await db.execute(
+                select(Resource.id)
+                .where(Resource.course_id == profile.course_id)
+                .order_by(Resource.id)
+            )
+            for resource_id in result.scalars().all():
+                await _run_resource(db, resource_id, profile_id)
             try:
-                failures = await _ingest(db, resource)
-            except (FetchError, IngestionError) as exc:
-                failures = [str(exc)]
-            except Exception as exc:
-                logger.exception("resource_ingest_error", resource_id=resource_id)
-                failures = [f"Unexpected error: {exc}"]
-
-            resource.sync_status = "FAILED" if failures else "DONE"
-            resource.sync_error = "; ".join(failures)[:4000] or None
-            if not failures:
-                resource.last_synced_at = datetime.now(timezone.utc).replace(
-                    tzinfo=None
-                )
-            await db.commit()
+                await _sync_history(db, profile)
+            except Exception:
+                logger.exception("history_sync_failed", profile=profile.name)
 
 
 async def mark_interrupted_jobs() -> None:
