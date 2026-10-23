@@ -9,8 +9,12 @@ touches, so citations.py can keep each Text Fragment term inside one block.
 
 from __future__ import annotations
 
+import io
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+
+from pypdf import PdfReader
 
 from .html_extract import Page
 
@@ -40,12 +44,8 @@ def chunk_page(
     page: Page, fallback: dict, count_tokens: Callable[[str], int]
 ) -> list[Chunk]:
     """Chunk every unit of the page with the profile's fallback for its type."""
-    if fallback.get("kind") != "sliding_window":
-        # The semantic fallback arrives with the type-tailored profile (F.2, Oct 20).
-        raise UnsupportedChunkingError(
-            f"Unsupported fallback chunker: {fallback.get('kind')!r}"
-        )
-    size, overlap = int(fallback["size"]), int(fallback["overlap"])
+    # The semantic fallback arrives with the type-tailored profile (F.2).
+    size, overlap = _sliding(fallback)
 
     chunks: list[Chunk] = []
     for unit in page.units:
@@ -99,3 +99,129 @@ def _spans(words: list[tuple[int, int, str]]) -> list[Span]:
         else:
             spans.append(Span(block_id, i, i + 1))
     return spans
+
+
+# ---------------------------------------------------------------------------
+# Repository files: markdown sections and PDF pages (D.5)
+# ---------------------------------------------------------------------------
+
+_MD_HEADING = re.compile(r"^(#{1,3})\s+(.*?)\s*#*\s*$")
+_MD_FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+@dataclass
+class LocatedChunk:
+    """A chunk of a repository file, with the location its citation links to."""
+
+    section_path: str
+    text: str
+    chunk_index: int = 0
+    line_start: int = -1  # markdown: 1-based, inclusive
+    line_end: int = -1
+    page_start: int = -1  # pdf: 1-based
+    page_end: int = -1
+
+
+def markdown_units(
+    text: str, default_path: str
+) -> list[tuple[str, list[tuple[int, str]]]]:
+    """(section_path, [(line number, line)]) per `#`/`##`/`###` section.
+
+    Deeper headings stay in their section; headings inside fenced code don't
+    count. Text before the first heading is its own unit under `default_path`.
+    A section that is only its heading line has nothing to retrieve and is
+    dropped; its title lives on in its children's path.
+    """
+    units: list[tuple[str, list[tuple[int, str]]]] = []
+    path: list[tuple[int, str]] = []
+    in_fence = False
+    for number, line in enumerate(text.splitlines(), start=1):
+        if _MD_FENCE.match(line):
+            in_fence = not in_fence
+        heading = None if in_fence else _MD_HEADING.match(line)
+        if heading:
+            level = len(heading.group(1))
+            path = [p for p in path if p[0] < level] + [(level, heading.group(2))]
+            units.append((" > ".join(t for _, t in path), []))
+        elif not units:
+            units.append((default_path, []))
+        units[-1][1].append((number, line))
+    return [
+        (p, lines)
+        for p, lines in units
+        if sum(1 for _, line in lines if line.strip()) > (1 if p != default_path else 0)
+    ]
+
+
+def chunk_markdown(
+    text: str, default_path: str, fallback: dict, count_tokens: Callable[[str], int]
+) -> list[LocatedChunk]:
+    size, overlap = _sliding(fallback)
+    chunks: list[LocatedChunk] = []
+    for path, lines in markdown_units(text, default_path):
+        # One piece per line; a line longer than `size` is cut into word runs.
+        pieces: list[tuple[int, str]] = []
+        for number, line in lines:
+            words = line.split()
+            if not words:
+                pieces.append((number, ""))
+                continue
+            run: list[str] = []
+            for word in words:
+                if run and count_tokens(" ".join(run + [word])) > size:
+                    pieces.append((number, " ".join(run)))
+                    run = []
+                run.append(word)
+            pieces.append((number, " ".join(run)))
+        counts = [sum(count_tokens(w) for w in p.split()) for _, p in pieces]
+        for start, end in _windows(counts, size, overlap):
+            window = pieces[start:end]
+            numbers = [n for n, p in window if p]
+            if not numbers:
+                continue
+            body = "\n".join(p for _, p in window).strip()
+            chunks.append(
+                LocatedChunk(path, body, line_start=numbers[0], line_end=numbers[-1])
+            )
+    return _number(chunks)
+
+
+def pdf_pages(data: bytes) -> list[str]:
+    """Each page's text, in order."""
+    reader = PdfReader(io.BytesIO(data))
+    return [page.extract_text() or "" for page in reader.pages]
+
+
+def chunk_pdf(
+    pages: list[str], fallback: dict, count_tokens: Callable[[str], int]
+) -> list[LocatedChunk]:
+    """Pages are the structural units: a chunk never spans two pages."""
+    size, overlap = _sliding(fallback)
+    chunks: list[LocatedChunk] = []
+    for number, page in enumerate(pages, start=1):
+        words = page.split()
+        counts = [count_tokens(w) for w in words]
+        for start, end in _windows(counts, size, overlap):
+            chunks.append(
+                LocatedChunk(
+                    f"Page {number}",
+                    " ".join(words[start:end]),
+                    page_start=number,
+                    page_end=number,
+                )
+            )
+    return _number(chunks)
+
+
+def _sliding(fallback: dict) -> tuple[int, int]:
+    if fallback.get("kind") != "sliding_window":
+        raise UnsupportedChunkingError(
+            f"Unsupported fallback chunker: {fallback.get('kind')!r}"
+        )
+    return int(fallback["size"]), int(fallback["overlap"])
+
+
+def _number(chunks: list[LocatedChunk]) -> list[LocatedChunk]:
+    for i, chunk in enumerate(chunks):
+        chunk.chunk_index = i
+    return chunks

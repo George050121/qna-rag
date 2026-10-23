@@ -17,9 +17,10 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `prompting.py` | The tagged context and question (one tag per resource type, `<`/`>` escaped), and the refusal check | the RAG pipeline, auto-answering |
 
 | `ingestion.py` | The background ingestion job for a registered resource, and the startup sweep of interrupted jobs | `routers/rag.py`, the lifespan hook in `main.py` |
+| `file_store.py` | Upload checks (`source_base`, zip cleanup and limits) and file storage under `FILES_DIR` | `routers/rag.py`, `routers/files.py`, `ingestion.py` |
 | `url_fetch.py` | Fetch a registered URL, refusing internal addresses on every redirect hop | `ingestion.py`, `routers/rag.py` |
 | `html_extract.py` | Split a syllabus or schedule page into blocks and structural units | `ingestion.py` |
-| `chunking.py` | Cut units into chunks with the profile's fallback chunker | `ingestion.py` |
+| `chunking.py` | Cut HTML units, markdown sections (with line ranges) and PDF pages into chunks with the profile's fallback chunker | `ingestion.py` |
 | `citations.py` | Choose and check Text Fragment terms; build every citation link | `ingestion.py`, `routers/rag.py` |
 | `tokens.py` | Count tokens with the reference (MiniLM) tokenizer | `chunking.py` via `ingestion.py`, `routers/rag.py` |
 | `vector_store.py` | ChromaDB client: one collection per (course, profile); `ChromaChunkReader` is the pipeline's read-only `ChunkReader` | `ingestion.py`, `routers/rag.py`, the RAG pipeline |

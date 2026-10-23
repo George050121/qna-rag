@@ -13,6 +13,7 @@ actual work to `app/services/`.
 | `qa.py` | `/api` | Logged-in course members. Some actions are staff only. |
 | `admin.py` | `/api/admin` | Global `ADMIN` only, on every route. |
 | `rag.py` | `/api` | Course staff (and global admins), on every route. Ingestion profiles and course resources. |
+| `files.py` | `/api/files` | Course members, by the `file_session` cookie only. Serves stored files for citation links. |
 
 ## How permissions are applied
 
@@ -91,7 +92,21 @@ default) before the roster or staff service parses them.
 | `GET /courses/{id}/rag/resources` | Every resource with its `sync_status` |
 | `POST /courses/{id}/rag/resources` | Registers a syllabus or schedule page by URL and returns **202**. The URL is checked first (422 for a non-public host); 409 if the course has no unfrozen profile. It commits, then queues `services.ingestion.run_ingestion`. |
 | `GET /courses/{id}/rag/resources/{rid}` | Poll this until `sync_status` is `DONE` or `FAILED` |
+| `POST /courses/{id}/rag/resources/upload/preview` | Multipart: `file`, `resource_type`, `source_base`, optional `keep_top_folder`. Stores nothing; returns every file's link path and what was skipped (C.4). |
+| `POST /courses/{id}/rag/resources/upload` | The same fields plus `title`. Stores the files under `FILES_DIR`, returns **202** and queues ingestion. A `.html` page for a syllabus or schedule; a `.md`, `.pdf` or `.zip` for a repository. |
 | `GET /courses/{id}/rag/profiles/{pid}/resources/{rid}/chunks` | The resource's chunks in one profile, each with its `citation_url`, for checking fragments |
+
+## `files.py`: citation links to stored files
+
+`GET /files/{course_id}/{resource_id}/{path}`, where `path` is the resource's
+`source_base`, plus `/rel_path` inside a repository. The path is compared as a
+string with the stored `resource_files` rows, never used on the filesystem.
+Authentication is the `file_session` cookie that `auth.py` sets at login,
+temp-token exchange and refresh (`Path=/api/files`), read by
+`file_session_user` in `common/dependencies.py`. No cookie gives a 401 "sign in
+again" page; no access to the course gives 404. HTML and the generated
+markdown line viewer are sent with `Content-Security-Policy: sandbox`; PDFs
+are not (C.4).
 
 ## Commits
 

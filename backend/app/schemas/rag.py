@@ -99,3 +99,20 @@ class ChunkResponse(BaseModel):
     frag_note: str
     citation_url: str
     text: str
+
+
+class PreviewFile(BaseModel):
+    rel_path: str
+    # What every citation link to this file will contain (C.4)
+    link_path: str
+
+
+class SkippedFile(BaseModel):
+    name: str
+    reason: str
+
+
+class UploadPreview(BaseModel):
+    source_base: str
+    files: list[PreviewFile]
+    skipped: list[SkippedFile]

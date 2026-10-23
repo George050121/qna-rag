@@ -877,7 +877,7 @@ Each `expected_source` in `eval/ground_truth.json` (the two web pages, three mar
 |---|---|---|---|
 | HTML | `text/html`, `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff` | `#:~:text=…` | **Tested** (below) |
 | PDF | `application/pdf`, `Content-Disposition: inline`, `nosniff`. **No sandbox header.** | `#page=N` | **Not yet tested** |
-| Markdown | **An HTML page the backend generates**: the file's text, HTML-escaped, one numbered line per row (`id="L40"`). The lines named in `?lines=` are highlighted by the server. Never the uploaded bytes as-is. Sent with the same sandbox header. | `?lines=a-b#La` | **Not yet built** |
+| Markdown | **An HTML page the backend generates**: the file's text, HTML-escaped, one numbered line per row (`id="L40"`). The lines named in `?lines=` are highlighted by the server. Never the uploaded bytes as-is. Sent with the same sandbox header. | `?lines=a-b#La` | **Built** 2026-10-22 (`routers/files.py`) |
 
 - **Why HTML gets the sandbox header:** a staff-uploaded HTML page served from our origin could run scripts that read the token in `localStorage`. The header gives the page an origin of its own, with no access to ours.
 - **Tested:** the syllabus served from a local server with and without `Content-Security-Policy: sandbox`, then the block-aware Late Policy fragment from C.5 opened in Chrome. **It highlighted identical pixel rows (3302–3463) both ways**, the same as the earlier `file://` test, and the naive fragment still failed on the sandboxed page. Text Fragments work under the sandbox header.
@@ -1974,8 +1974,8 @@ The dates and owners come from `docs/schedule.md`. Each step ends with how to co
 
 **By Oct 19, jyu448 (T4): repositories, the upload fallback, historical Q&A and re-sync**
 1. Shallow clone with `GITLAB_TOKEN` (C.4); markdown sections with line ranges; PDF pages (C.3, D.5).
-2. Upload with `source_base`, the zip cleanup and limits, and the path preview (C.4).
-3. The file endpoint, the `file_session` cookie and the markdown line viewer (C.4).
+2. ~~Upload with `source_base`, the zip cleanup and limits, and the path preview (C.4).~~ Done 2026-10-22 (backend; the staff page is still to build).
+3. ~~The file endpoint, the `file_session` cookie and the markdown line viewer (C.4).~~ Done 2026-10-22. Uploading `eval/sample_data/` (both pages, and the repository as one zip) put all six `expected_source` paths into the links; a member opens each kind of file, a non-member gets 404, no cookie gets the 401 page.
 4. Historical Q&A pairs using E.4's rules, with the truncation warning (C.7).
 5. Re-sync (C.6), moved here from Oct 17: record the old ids, write the new chunks, delete the old ids; 409 for a frozen profile or a sync already queued or running.
 6. **Confirm:**
