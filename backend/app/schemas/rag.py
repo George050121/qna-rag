@@ -95,6 +95,7 @@ class ChunkResponse(BaseModel):
     id: str
     chunk_index: int
     section_path: str
+    rel_path: str
     frag_status: str
     frag_note: str
     citation_url: str

@@ -74,3 +74,62 @@ export interface QuestionDetail {
   created_at: string;
   updated_at: string;
 }
+
+// ---------------------------------------------------------------------------
+// Ingestion (docs/design-rag.md, C.2, C.4, D.5)
+// ---------------------------------------------------------------------------
+
+export interface SlidingWindow {
+  kind: 'sliding_window';
+  size: number;
+  overlap: number;
+}
+
+export interface IngestionProfile {
+  id: number;
+  course_id: number;
+  name: string;
+  embedding_model: string;
+  query_prefix: string;
+  document_prefix: string;
+  max_embed_tokens: number;
+  chunking: Record<string, SlidingWindow>;
+  frozen: boolean;
+  collection_name: string;
+  created_at: string;
+}
+
+// A registered resource's kind (resources.resource_type), not a chunk's.
+export type CourseResourceType = 'SYLLABUS' | 'SCHEDULE' | 'REPOSITORY';
+export type SyncStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+export interface CourseResource {
+  id: number;
+  course_id: number;
+  resource_type: CourseResourceType;
+  title: string;
+  provided_via: 'URL' | 'UPLOAD';
+  source_base: string;
+  sync_status: SyncStatus;
+  sync_error: string | null;
+  last_synced_hash: string | null;
+  last_synced_at: string | null;
+  created_at: string;
+}
+
+export interface UploadPreview {
+  source_base: string;
+  files: { rel_path: string; link_path: string }[];
+  skipped: { name: string; reason: string }[];
+}
+
+export interface ResourceChunk {
+  id: string;
+  chunk_index: number;
+  section_path: string;
+  rel_path: string; // file inside a repository upload; '' otherwise
+  frag_status: string;
+  frag_note: string;
+  citation_url: string;
+  text: string;
+}

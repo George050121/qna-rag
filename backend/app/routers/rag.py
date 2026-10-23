@@ -53,6 +53,15 @@ class InvalidRequestError(QnaError):
 # ---------------------------------------------------------------------------
 
 
+@router.get("/courses/{course_id}/rag/embedding-models", response_model=list[str])
+async def list_embedding_models(
+    course_id: int,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+) -> list[str]:
+    """The models a profile can use: those the backend can reach (B.2)."""
+    return list(settings.INFINITY_ENDPOINTS)
+
+
 @router.get("/courses/{course_id}/rag/profiles", response_model=list[ProfileResponse])
 async def list_profiles(
     course_id: int,
@@ -243,6 +252,7 @@ async def list_resource_chunks(
             "id": row["id"],
             "chunk_index": row["metadata"]["chunk_index"],
             "section_path": row["metadata"]["section_path"],
+            "rel_path": row["metadata"].get("rel_path", ""),
             "frag_status": row["metadata"]["frag_status"],
             "frag_note": row["metadata"]["frag_note"],
             "citation_url": citation_url(

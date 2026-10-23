@@ -43,4 +43,22 @@ export const api = {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
   delete: <T>(path: string) => apiFetch<T>(path, { method: 'DELETE' }),
+  // Multipart upload. The browser must set Content-Type itself (it adds the
+  // boundary), so this skips apiFetch's JSON header.
+  upload: async <T>(path: string, form: FormData): Promise<T> => {
+    const token = localStorage.getItem('token');
+    const res = await fetch(`${BASE}${path}`, {
+      method: 'POST',
+      body: form,
+      headers: {
+        'X-App-Surface': APP_SURFACE,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error((err as { message?: string }).message ?? `HTTP ${res.status}`);
+    }
+    return (await res.json()) as T;
+  },
 };
