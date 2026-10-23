@@ -70,6 +70,11 @@ class Settings(BaseSettings):
         "answer, say so rather than guessing."
     )
 
+    # Lets ingestion fetch pages from private addresses (e.g. a page served
+    # from your laptop at host.docker.internal). Honored only in development;
+    # production always refuses them (docs/design-rag.md, C.4).
+    FETCH_ALLOW_PRIVATE_HOSTS: bool = False
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]

@@ -9,7 +9,9 @@ autogenerates migrations from these classes, so a schema change starts here.
 | `user.py` | `User` | `users` |
 | `course.py` | `Course`, `CourseRoster`, `UserCourseAccess` | `courses`, `course_rosters`, `user_course_access` |
 | `qa.py` | `Category`, `Question`, `QuestionCategory`, `Post` | `categories`, `questions`, `question_categories`, `posts` |
-| `__init__.py` | Re-exports all eight models | |
+| `resource.py` | `Resource`, `ResourceFile` | `resources`, `resource_files` |
+| `rag.py` | `IngestionProfile` | `ingestion_profiles` |
+| `__init__.py` | Re-exports all eleven models | |
 
 ## Entity relationships
 
@@ -104,3 +106,20 @@ The `Enum` columns are MySQL `ENUM` types. Adding a value, such as a new
   models here. Export each one from `__init__.py` **and** add it to the import
   list in `app/migrations/env.py`, which imports models by name. Otherwise
   `alembic revision --autogenerate` won't see the table.
+
+## `resource.py` and `rag.py`: ingestion (T4)
+
+Added in migration `002` (`docs/design-rag.md`, C.2 and D.5).
+
+- **`Resource`** is one registered source in a course: `resource_type`
+  (`SYLLABUS`, `SCHEDULE`, `REPOSITORY`), how it was `provided_via` (`URL` or
+  `UPLOAD`), and the `source_base` its citations are built from.
+  `sync_status` (`QUEUED`, `RUNNING`, `DONE`, `FAILED`) and `sync_error` are
+  what the staff page polls. Its chunks aren't rows here: they live in
+  ChromaDB, one copy per ingestion profile.
+- **`ResourceFile`** is one stored file of a resource (an upload, or a file of
+  a clone or zip), kept in `FILES_DIR` so it can be served back. Used from the
+  upload work on Oct 19.
+- **`IngestionProfile`** is a named chunking and embedding configuration in
+  one course. Its collection is `collection_name`, `c{course_id}-p{id}`. There
+  is no update endpoint: settings never change once created (D.5).

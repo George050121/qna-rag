@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# ---------------------------------------------------------------------------
+# Ingestion profiles (docs/design-rag.md, D.5)
+# ---------------------------------------------------------------------------
+
+
+class SlidingWindow(BaseModel):
+    """Sizes are counted in the reference (MiniLM) tokenizer's tokens."""
+
+    model_config = ConfigDict(extra="forbid")
+    # The semantic fallback is added with the type-tailored profile (Oct 20).
+    kind: Literal["sliding_window"]
+    size: int = Field(..., gt=0, le=8192)
+    overlap: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def check_overlap(self) -> SlidingWindow:
+        if self.overlap >= self.size:
+            raise ValueError("overlap must be smaller than size")
+        return self
+
+
+class ChunkingConfig(BaseModel):
+    """The fallback chunker per resource type. Historical Q&A has no entry:
+    a pair is never chunked (C.7)."""
+
+    model_config = ConfigDict(extra="forbid")
+    syllabus: SlidingWindow
+    schedule: SlidingWindow
+    repo_markdown: SlidingWindow
+    repo_pdf: SlidingWindow
+
+
+class ProfileCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(..., min_length=1, max_length=100)
+    embedding_model: str = Field(..., min_length=1, max_length=255)
+    query_prefix: str = Field("", max_length=255)
+    document_prefix: str = Field("", max_length=255)
+    max_embed_tokens: int = Field(..., gt=0)
+    chunking: ChunkingConfig
+
+
+class ProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    course_id: int
+    name: str
+    embedding_model: str
+    query_prefix: str
+    document_prefix: str
+    max_embed_tokens: int
+    chunking: dict
+    frozen: bool
+    collection_name: str
+    created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# Resources (C.2, C.4)
+# ---------------------------------------------------------------------------
+
+
+class UrlResourceCreate(BaseModel):
+    """A syllabus or schedule page registered by URL (T4's primary path)."""
+
+    model_config = ConfigDict(extra="forbid")
+    resource_type: Literal["SYLLABUS", "SCHEDULE"]
+    title: str = Field(..., min_length=1, max_length=255)
+    url: str = Field(..., min_length=1, max_length=1024)
+
+
+class ResourceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    course_id: int
+    resource_type: str
+    title: str
+    provided_via: str
+    source_base: str
+    sync_status: str
+    sync_error: str | None
+    last_synced_hash: str | None
+    last_synced_at: datetime | None
+    created_at: datetime
+
+
+class ChunkResponse(BaseModel):
+    id: str
+    chunk_index: int
+    section_path: str
+    frag_status: str
+    frag_note: str
+    citation_url: str
+    text: str

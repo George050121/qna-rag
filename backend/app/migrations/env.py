@@ -11,9 +11,12 @@ from app.models import (  # noqa: F401
     Category,
     Course,
     CourseRoster,
+    IngestionProfile,
     Post,
     Question,
     QuestionCategory,
+    Resource,
+    ResourceFile,
     User,
     UserCourseAccess,
 )
