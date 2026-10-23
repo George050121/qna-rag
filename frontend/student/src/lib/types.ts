@@ -31,16 +31,32 @@ export interface QuestionSummary {
   updated_at: string;
 }
 
+export type ResourceType =
+  | 'syllabus'
+  | 'schedule'
+  | 'repo_markdown'
+  | 'repo_pdf'
+  | 'historical_qa';
+
+// A source an AI answer was grounded in, in retrieval order.
+export interface Citation {
+  resource_type: ResourceType;
+  label: string;
+  url: string;
+  similarity: number;
+}
+
 export interface Post {
   id: number;
   question_id: number;
   author: AuthorSummary;
-  author_role: 'STUDENT' | 'STAFF';
+  author_role: 'STUDENT' | 'STAFF' | 'AI';
   kind: 'ANSWER' | 'FOLLOWUP';
   body: string;
   is_accepted: boolean;
   accepted_by: AuthorSummary | null;
   accepted_at: string | null;
+  citations: Citation[];
   created_at: string;
 }
 
