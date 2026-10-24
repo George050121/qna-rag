@@ -374,6 +374,9 @@ async def grant_course_access(
         db.add(
             UserCourseAccess(user_id=user_id, course_id=body.course_id, role=body.role)
         )
+    # Commit before answering: get_db's own commit can land after the 204,
+    # so the user's next request could still be refused.
+    await db.commit()
 
 
 @router.delete("/users/{user_id}/course-access/{course_id}", status_code=204)
@@ -395,3 +398,4 @@ async def revoke_course_access(
             f"No course access record for user {user_id} / course {course_id}"
         )
     await db.delete(access)
+    await db.commit()
