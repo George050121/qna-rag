@@ -91,6 +91,7 @@ default) before the roster or staff service parses them.
 | Endpoint | Notes |
 |---|---|
 | `GET`, `POST /courses/{id}/rag/profiles` | `POST` validates the model against `INFINITY_ENDPOINTS` and every chunk `size` against `max_embed_tokens` (422); 409 on a duplicate name. There's no edit endpoint (D.5). |
+| `POST /courses/{id}/rag/compare` | The T6 dry run (D.6). Body: `question`, `ingestion_profile` (a name), `similarity_threshold`, `system_prompt`, `generation_model`; unknown fields are 422. 404 for an unknown profile; 422 `MODEL_NOT_AVAILABLE` for a model Ollama hasn't pulled, never a fallback; 503 if Infinity or Ollama is down. Returns `matched`, `retrieved_chunks` (at or above the threshold), `answer` (null when nothing matched) and `metrics` (never null). Writes nothing; logs one `rag_compare` line with the unfiltered top k. |
 | `POST /courses/{id}/rag/profiles/{pid}/backfill` | **202**. Re-ingests every resource and the historical Q&A into one profile; 409 if it's frozen. Creating a profile does this automatically. |
 | `GET /courses/{id}/rag/resources` | Every resource with its `sync_status` |
 | `POST /courses/{id}/rag/resources` | Registers a syllabus or schedule page by URL and returns **202**. The URL is checked first (422 for a non-public host); 409 if the course has no unfrozen profile. It commits, then queues `services.ingestion.run_ingestion`. |
@@ -115,8 +116,9 @@ are not (C.4).
 
 Most write handlers call `await db.commit()` themselves. Several don't: the
 category update and delete handlers, `PUT /admin/courses/{id}`,
-`PATCH …/roster/{roster_id}`, `PUT` and `DELETE /admin/users/{id}`, and both
-course-access endpoints. Those rely on `get_db`, which commits when the request
+`PATCH …/roster/{roster_id}`, and `PUT` and `DELETE /admin/users/{id}`. (The
+two course-access endpoints commit explicitly since 2026-10-24: relying on
+`get_db` let a request sent right after the 204 miss the new access.) Those rely on `get_db`, which commits when the request
 finishes without an error. Both behave the same for the client. A new handler
 should call `commit()` explicitly, because it's easier to see what happens.
 

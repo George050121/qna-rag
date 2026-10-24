@@ -145,3 +145,33 @@ class UploadPreview(BaseModel):
     source_base: str
     files: list[PreviewFile]
     skipped: list[SkippedFile]
+
+
+# ---------------------------------------------------------------------------
+# POST /rag/compare: the T6 contract (D.6), field names fixed by the harness
+# ---------------------------------------------------------------------------
+
+
+class CompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(..., min_length=1, max_length=4000)
+    ingestion_profile: str = Field(..., min_length=1, max_length=100)
+    similarity_threshold: float = Field(..., ge=0.0, le=1.0)
+    system_prompt: str = Field(..., min_length=1, max_length=8000)
+    generation_model: str = Field(..., min_length=1, max_length=100)
+
+
+class CompareChunk(BaseModel):
+    resource_type: str
+    source_url: str
+    similarity_score: float
+    text: str
+
+
+class CompareResponse(BaseModel):
+    matched: bool
+    retrieved_chunks: list[CompareChunk]
+    answer: str | None
+    # embedding_time_ms, retrieval_time_ms, generation_time_ms and cpu_percent
+    # always, as numbers (D.3); D.3's wait, load and token fields as well.
+    metrics: dict
