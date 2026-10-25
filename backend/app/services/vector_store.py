@@ -63,11 +63,13 @@ class CollectionWriter:
             embedding_function=None,
         )
 
+    def entries(self, where: dict) -> dict:
+        """Ids, metadata and vectors of the entries matching `where`."""
+        return self._collection.get(where=where, include=["metadatas", "embeddings"])
+
     def resource_entries(self, resource_id: int) -> dict:
-        """Ids, content hashes and vectors of a resource's current chunks."""
-        return self._collection.get(
-            where={"resource_id": resource_id}, include=["metadatas", "embeddings"]
-        )
+        """A resource's current chunks."""
+        return self.entries({"resource_id": resource_id})
 
     def add(
         self,

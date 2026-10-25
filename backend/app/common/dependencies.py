@@ -121,3 +121,44 @@ async def require_course_staff(
     if member.course_role != "STAFF":
         raise ForbiddenError("Course staff access required")
     return member
+
+
+# ---------------------------------------------------------------------------
+# Citation file links (docs/design-rag.md, C.4). A link carries no
+# Authorization header, so the file route reads only the `file_session`
+# cookie (Path=/api/files) and never the Bearer token or access_token cookie.
+# ---------------------------------------------------------------------------
+
+
+async def file_session_user(
+    course_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    file_session: Annotated[str | None, Cookie()] = None,
+) -> User | None:
+    """The cookie's user if it may read this course's files.
+
+    None when the cookie is missing, expired or invalid: the route answers
+    with a "sign in again" page. A signed-in user without access to the course
+    gets 404, as everywhere else.
+    """
+    if not file_session:
+        return None
+    try:
+        payload = decode_token(file_session)
+    except JWTError:
+        return None
+    if payload.get("token_type") != "access":
+        return None
+    user = await get_user_by_id(db, payload["sub"])
+    if not user:
+        return None
+    if user.role != "ADMIN":
+        result = await db.execute(
+            select(UserCourseAccess).where(
+                UserCourseAccess.user_id == user.id,
+                UserCourseAccess.course_id == course_id,
+            )
+        )
+        if not result.scalar_one_or_none():
+            raise NotFoundError(f"Course {course_id} not found")
+    return user

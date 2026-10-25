@@ -95,8 +95,77 @@ def test_chunks_never_cross_units_and_stay_under_size(pages):
     assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
 
 
-def test_semantic_fallback_is_refused_until_built(pages):
-    from app.services.chunking import UnsupportedChunkingError, chunk_page
+SEMANTIC = {
+    "kind": "semantic",
+    "unit": "sentence",
+    "similarity_threshold": 0.8,
+    "max_size": 12,
+    "overflow": {"size": 6, "overlap": 2},
+}
 
+
+def _topic_embedder(calls):
+    """Sentences about slip days point one way, about exams the other."""
+
+    def embed(texts):
+        calls.append(texts)
+        return [[1.0, 0.0] if "slip" in t else [0.0, 1.0] for t in texts]
+
+    return embed
+
+
+def test_semantic_splits_where_the_topic_changes():
+    from app.services.chunking import _split
+
+    words = "Use slip days. Two slip days left. Exams are closed-book. Exams are in May.".split()
+    ends = {i for i, w in enumerate(words) if w.endswith(".")}
+    calls = []
+    ranges = _split(words, [1] * len(words), ends, SEMANTIC, _topic_embedder(calls))
+    chunks = [" ".join(words[a:b]) for a, b in ranges]
+    assert chunks == [
+        "Use slip days. Two slip days left.",
+        "Exams are closed-book. Exams are in May.",
+    ]
+    assert len(calls) == 1 and len(calls[0]) == 4  # one batch, one vector per sentence
+
+
+def test_semantic_leaves_a_short_unit_whole_without_embedding():
+    from app.services.chunking import _split
+
+    calls = []
+    words = "Use slip days. Exams are closed-book.".split()
+    assert _split(words, [1] * len(words), {2, 5}, SEMANTIC, _topic_embedder(calls)) == [(0, 6)]
+    assert calls == []
+
+
+def test_semantic_span_over_the_cap_falls_back_to_the_overflow_window():
+    from app.services.chunking import _split
+
+    words = ("slip " * 20).split()  # one coherent topic, 20 tokens, no boundary
+    ends = {9, 19}
+    ranges = _split(words, [1] * 20, ends, SEMANTIC, _topic_embedder([]))
+    assert all(b - a <= 6 for a, b in ranges)  # overflow size, not truncated
+    assert ranges[0][0] == 0 and ranges[-1][1] == 20  # every word still covered
+
+
+def test_semantic_needs_an_embedder_and_unknown_kinds_are_refused():
+    from app.services.chunking import UnsupportedChunkingError, _split
+
+    words = ("word " * 30).split()
     with pytest.raises(UnsupportedChunkingError):
-        chunk_page(pages["syllabus"], {"kind": "semantic"}, lambda w: 1)
+        _split(words, [1] * 30, set(), SEMANTIC, None)
+    with pytest.raises(UnsupportedChunkingError):
+        _split(words, [1] * 30, set(), {"kind": "paragraph"}, None)
+
+
+def test_semantic_page_chunks_keep_their_fragments(pages):
+    """Semantic chunks are still word ranges over blocks, so every one gets
+    a checked Text Fragment."""
+    from app.services.chunking import chunk_page
+    from app.services.citations import choose_fragment, document
+
+    page = pages["syllabus"]
+    fallback = SEMANTIC | {"max_size": 60, "overflow": {"size": 40, "overlap": 8}}
+    chunks = chunk_page(page, fallback, lambda w: 1, _topic_embedder([]))
+    doc = document(page)
+    assert all(choose_fragment(page, c, doc).status != "none" for c in chunks)

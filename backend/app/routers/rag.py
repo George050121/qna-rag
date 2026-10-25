@@ -9,31 +9,33 @@ staff poll the resource's `sync_status` (D.5).
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urldefrag
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..common.dependencies import CourseMember, require_course_staff
 from ..common.exceptions import ConflictError, NotFoundError, QnaError
+from ..common.uploads import read_upload_capped
 from ..config import settings
 from ..database import get_db
 from ..models.rag import IngestionProfile
-from ..models.resource import Resource
+from ..models.resource import Resource, ResourceFile
 from ..schemas.rag import (
     ChunkResponse,
     ProfileCreate,
     ProfileResponse,
     ResourceResponse,
+    UploadPreview,
     UrlResourceCreate,
 )
-from ..services import qa_service, vector_store
+from ..services import file_store, qa_service, vector_store
 from ..services.citations import citation_url
-from ..services.ingestion import run_ingestion
+from ..services.ingestion import run_ingestion, run_profile_backfill
 from ..services.tokens import SPECIAL_TOKENS, count_tokens
 from ..services.url_fetch import FetchError, check_url
 
@@ -49,6 +51,15 @@ class InvalidRequestError(QnaError):
 # ---------------------------------------------------------------------------
 # Ingestion profiles
 # ---------------------------------------------------------------------------
+
+
+@router.get("/courses/{course_id}/rag/embedding-models", response_model=list[str])
+async def list_embedding_models(
+    course_id: int,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+) -> list[str]:
+    """The models a profile can use: those the backend can reach (B.2)."""
+    return list(settings.INFINITY_ENDPOINTS)
 
 
 @router.get("/courses/{course_id}/rag/profiles", response_model=list[ProfileResponse])
@@ -74,6 +85,7 @@ async def list_profiles(
 async def create_profile(
     course_id: int,
     body: ProfileCreate,
+    background: BackgroundTasks,
     member: Annotated[CourseMember, Depends(require_course_staff)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> IngestionProfile:
@@ -91,12 +103,19 @@ async def create_profile(
     )
     limit = body.max_embed_tokens - prefix_tokens - SPECIAL_TOKENS
     for resource_type, fallback in body.chunking.model_dump().items():
-        if fallback["size"] > limit:
-            raise InvalidRequestError(
-                f"chunking.{resource_type}.size is {fallback['size']} tokens, but at "
-                f"most {limit} fit in max_embed_tokens after the prefix and the "
-                f"{SPECIAL_TOKENS} special tokens"
-            )
+        sizes = {"size": fallback.get("size")}
+        if fallback["kind"] == "semantic":
+            sizes = {
+                "max_size": fallback["max_size"],
+                "overflow.size": fallback["overflow"]["size"],
+            }
+        for field_name, size in sizes.items():
+            if size > limit:
+                raise InvalidRequestError(
+                    f"chunking.{resource_type}.{field_name} is {size} tokens, but at "
+                    f"most {limit} fit in max_embed_tokens after the prefix and the "
+                    f"{SPECIAL_TOKENS} special tokens"
+                )
 
     profile = IngestionProfile(
         course_id=course_id,
@@ -115,8 +134,29 @@ async def create_profile(
         raise ConflictError(f"A profile named {body.name!r} already exists")
     await db.commit()
     await db.refresh(profile)
+    # A new profile gets every resource of the course and its historical Q&A
+    # (D.5), so profiles don't silently differ in content.
+    background.add_task(run_profile_backfill, profile.id)
     logger.info("ingestion_profile_created", course_id=course_id, name=body.name)
     return profile
+
+
+@router.post("/courses/{course_id}/rag/profiles/{profile_id}/backfill", status_code=202)
+async def backfill_profile(
+    course_id: int,
+    profile_id: int,
+    background: BackgroundTasks,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict:
+    """Re-ingest every resource and the historical Q&A into one profile:
+    for a profile created before a resource, or to rebuild after a lost volume.
+    Refused for a frozen profile (D.1)."""
+    profile = await _get_profile(db, course_id, profile_id)
+    if profile.frozen:
+        raise ConflictError("This profile is frozen; unfreeze it first")
+    background.add_task(run_profile_backfill, profile.id)
+    return {"queued": True}
 
 
 async def _get_profile(
@@ -131,6 +171,17 @@ async def _get_profile(
 # ---------------------------------------------------------------------------
 # Resources
 # ---------------------------------------------------------------------------
+
+
+async def _require_unfrozen_profile(db: AsyncSession, course_id: int) -> None:
+    result = await db.execute(
+        select(IngestionProfile.id).where(
+            IngestionProfile.course_id == course_id,
+            IngestionProfile.frozen.is_(False),
+        )
+    )
+    if not result.first():
+        raise ConflictError("Create an ingestion profile for this course first")
 
 
 async def _get_resource(db: AsyncSession, course_id: int, resource_id: int) -> Resource:
@@ -174,14 +225,7 @@ async def register_url_resource(
     except FetchError as exc:
         raise InvalidRequestError(str(exc))
 
-    result = await db.execute(
-        select(IngestionProfile.id).where(
-            IngestionProfile.course_id == course_id,
-            IngestionProfile.frozen.is_(False),
-        )
-    )
-    if not result.first():
-        raise ConflictError("Create an ingestion profile for this course first")
+    await _require_unfrozen_profile(db, course_id)
 
     resource = Resource(
         course_id=course_id,
@@ -237,6 +281,7 @@ async def list_resource_chunks(
             "id": row["id"],
             "chunk_index": row["metadata"]["chunk_index"],
             "section_path": row["metadata"]["section_path"],
+            "rel_path": row["metadata"].get("rel_path", ""),
             "frag_status": row["metadata"]["frag_status"],
             "frag_note": row["metadata"]["frag_note"],
             "citation_url": citation_url(
@@ -246,3 +291,128 @@ async def list_resource_chunks(
         }
         for row in rows
     ]
+
+
+# ---------------------------------------------------------------------------
+# Upload fallback (C.4)
+# ---------------------------------------------------------------------------
+
+ResourceTypeForm = Annotated[Literal["SYLLABUS", "SCHEDULE", "REPOSITORY"], Form()]
+
+
+async def _plan(
+    file: UploadFile, resource_type: str, source_base: str, keep_top_folder: bool
+) -> tuple[str, file_store.UploadPlan]:
+    try:
+        source_base = file_store.check_source_base(source_base)
+        data = await read_upload_capped(file, file_store.MAX_UPLOAD_BYTES)
+        plan = await asyncio.to_thread(
+            file_store.plan_upload,
+            file.filename or "",
+            data,
+            resource_type,
+            keep_top_folder,
+        )
+    except file_store.UploadError as exc:
+        raise InvalidRequestError(str(exc))
+    return source_base, plan
+
+
+def _preview(source_base: str, plan: file_store.UploadPlan) -> dict:
+    return {
+        "source_base": source_base,
+        "files": [
+            {
+                "rel_path": f.rel_path,
+                "link_path": file_store.link_path(source_base, f.rel_path),
+            }
+            for f in plan.files
+        ],
+        "skipped": [{"name": n, "reason": r} for n, r in plan.skipped],
+    }
+
+
+@router.post(
+    "/courses/{course_id}/rag/resources/upload/preview", response_model=UploadPreview
+)
+async def preview_upload(
+    course_id: int,
+    file: Annotated[UploadFile, File()],
+    resource_type: ResourceTypeForm,
+    source_base: Annotated[str, Form()],
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    keep_top_folder: Annotated[bool, Form()] = False,
+) -> dict:
+    """Every file's full link path, before anything is stored. A typo in
+    `source_base` shows here, not later as a low harness hit rate (C.4)."""
+    await qa_service.get_course(db, course_id)
+    source_base, plan = await _plan(file, resource_type, source_base, keep_top_folder)
+    return _preview(source_base, plan)
+
+
+@router.post(
+    "/courses/{course_id}/rag/resources/upload",
+    response_model=ResourceResponse,
+    status_code=202,
+)
+async def upload_resource(
+    course_id: int,
+    file: Annotated[UploadFile, File()],
+    resource_type: ResourceTypeForm,
+    source_base: Annotated[str, Form()],
+    title: Annotated[str, Form(min_length=1, max_length=255)],
+    background: BackgroundTasks,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    keep_top_folder: Annotated[bool, Form()] = False,
+) -> Resource:
+    """Upload a page, a repository file or a zip of a repository, store it,
+    and ingest it into every unfrozen profile. Poll the resource for the result."""
+    await qa_service.get_course(db, course_id)
+    await _require_unfrozen_profile(db, course_id)
+    source_base, plan = await _plan(file, resource_type, source_base, keep_top_folder)
+
+    resource = Resource(
+        course_id=course_id,
+        resource_type=resource_type,
+        title=title,
+        provided_via="UPLOAD",
+        source_base=source_base,
+        sync_status="QUEUED",
+        created_by_user_id=member.user.id,
+    )
+    db.add(resource)
+    await db.flush()
+
+    saved: list[str] = []
+    try:
+        for uploaded in plan.files:
+            key, digest = await asyncio.to_thread(file_store.save, uploaded.data)
+            saved.append(key)
+            db.add(
+                ResourceFile(
+                    resource_id=resource.id,
+                    rel_path=uploaded.rel_path,
+                    storage_key=key,
+                    content_hash=digest,
+                    content_type=uploaded.content_type,
+                    size_bytes=len(uploaded.data),
+                )
+            )
+        # Committed before the job is scheduled, so the job can read it.
+        await db.commit()
+    except Exception:
+        for key in saved:
+            file_store.delete(key)
+        raise
+    await db.refresh(resource)
+    background.add_task(run_ingestion, resource.id)
+    logger.info(
+        "resource_uploaded",
+        course_id=course_id,
+        resource_id=resource.id,
+        files=len(plan.files),
+        skipped=len(plan.skipped),
+    )
+    return resource
