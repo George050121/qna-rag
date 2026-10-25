@@ -4,6 +4,7 @@ SQLite keeps these independent of Docker; MySQL migrations and live retrieval
 are covered separately by the deployed-stack integration suite.
 """
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -126,6 +127,7 @@ async def board(monkeypatch):
     app.dependency_overrides[get_db] = database
     app.dependency_overrides[get_current_user] = identity
     monkeypatch.setattr(auto_answer, "AsyncSessionLocal", sessions)
+    monkeypatch.setattr(ingestion, "_lock", asyncio.Lock())
     monkeypatch.setattr(ingestion, "run_thread_reindex", AsyncMock())
     monkeypatch.setattr(
         generation,
@@ -437,3 +439,62 @@ async def test_thread_closed_during_generation_gets_no_ai_post(board):
     async with board.sessions() as db:
         assert (await db.scalars(select(RagRun))).one().status == "skipped_closed"
         assert not (await db.scalars(select(Post))).all()
+
+
+async def test_freeze_is_audited_idempotent_and_blocks_backfill(board):
+    path = "/api/courses/1/rag/profiles/1/freeze"
+    response = await board.client.patch(path, headers=STAFF, json={"frozen": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["frozen"] is True
+    async with board.sessions() as db:
+        profile = await db.get(IngestionProfile, 1)
+        saved_at = profile.frozen_at
+        assert saved_at is not None and profile.frozen_by_user_id == "staff"
+        assert await ingestion._unfrozen_profiles(db, 1) == []
+    response = await board.client.post(
+        "/api/courses/1/rag/profiles/1/backfill", headers=STAFF
+    )
+    assert response.status_code == 409
+    await board.client.patch(path, headers=STAFF, json={"frozen": True})
+    async with board.sessions() as db:
+        assert (await db.get(IngestionProfile, 1)).frozen_at == saved_at
+    response = await board.client.patch(path, headers=STAFF, json={"frozen": False})
+    assert response.status_code == 200
+    async with board.sessions() as db:
+        profile = await db.get(IngestionProfile, 1)
+        assert profile.frozen_at is None and profile.frozen_by_user_id is None
+
+
+@pytest.mark.parametrize(
+    "headers,profile_id,expected",
+    [
+        (STUDENT, 1, 403),
+        (STAFF | {"X-App-Surface": "student"}, 1, 403),
+        (STAFF, 2, 404),
+        (STAFF, 999, 404),
+    ],
+)
+async def test_freeze_obeys_course_permissions(board, headers, profile_id, expected):
+    response = await board.client.patch(
+        f"/api/courses/1/rag/profiles/{profile_id}/freeze",
+        headers=headers,
+        json={"frozen": True},
+    )
+    assert response.status_code == expected
+
+
+async def test_freeze_waits_for_active_ingestion(board):
+    async with ingestion._lock:
+        request = asyncio.create_task(
+            board.client.patch(
+                "/api/courses/1/rag/profiles/1/freeze",
+                headers=STAFF,
+                json={"frozen": True},
+            )
+        )
+        # Let the request reach the lock while this ingestion still holds it.
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert not request.done()
+    response = await request
+    assert response.status_code == 200 and response.json()["frozen"] is True

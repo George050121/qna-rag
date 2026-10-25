@@ -75,6 +75,11 @@ class ProfileCreate(BaseModel):
     chunking: ChunkingConfig
 
 
+class ProfileFreezeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    frozen: bool
+
+
 class ProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

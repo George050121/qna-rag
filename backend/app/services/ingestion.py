@@ -27,7 +27,9 @@ from datetime import datetime, timezone
 import httpx
 import structlog
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..common.exceptions import NotFoundError
 from ..database import AsyncSessionLocal
 from ..models.rag import IngestionProfile
 from ..models.resource import Resource, ResourceFile
@@ -50,6 +52,39 @@ from .vector_store import CollectionWriter
 logger = structlog.get_logger()
 
 _lock = asyncio.Lock()  # one ingestion job at a time (D.5)
+
+
+async def set_profile_frozen(
+    db: AsyncSession, course_id: int, profile_id: int, user_id: str, frozen: bool
+) -> IngestionProfile:
+    """Wait for ingestion to finish before freezing an evaluated collection.
+
+    Queued jobs re-read the frozen flag after taking the same lock. A locking
+    read also sees the latest flag under MySQL's repeatable-read isolation.
+    """
+    async with _lock:
+        result = await db.execute(
+            select(IngestionProfile)
+            .where(
+                IngestionProfile.id == profile_id,
+                IngestionProfile.course_id == course_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            raise NotFoundError(f"Profile {profile_id} not found")
+        if profile.frozen != frozen:
+            profile.frozen = frozen
+            profile.frozen_at = (
+                datetime.now(timezone.utc).replace(tzinfo=None) if frozen else None
+            )
+            profile.frozen_by_user_id = user_id if frozen else None
+        await db.commit()
+        await db.refresh(profile)
+        return profile
+
 
 _HTML_TYPES = ("text/html", "application/xhtml+xml")
 

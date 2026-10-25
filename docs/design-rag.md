@@ -1202,6 +1202,13 @@ What can actually change an eval profile:
   - **This needs the Infinity image and the embedding model versions pinned** (B.6). Otherwise identical chunks don't produce identical vectors.
 - **Build now:** a plain `frozen` flag, plus the VM checklist below. After a lost volume, staff unfreeze, re-upload, re-ingest and refreeze, and the harness is re-run and its report recommitted.
 
+**Implemented 2026-10-25:** Resources now offers Freeze and a deliberate
+Unfreeze confirmation using `PATCH /courses/{course_id}/rag/profiles/{id}/freeze`.
+Only course staff/admin can change it. The operation waits for the ingestion
+lock before changing the flag and its audit fields, so an in-flight ingestion
+cannot keep writing after freezing returns. Queued jobs subsequently see the
+frozen flag. Requests and lookups remain scoped to the course.
+
 #### Position: two kinds of course
 
 | | Eval course: the seeded "AI-Assisted Software Development" on the VM | Real courses |
