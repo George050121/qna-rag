@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Lock } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import { api } from '../lib/api';
 import { useCourse } from '../lib/CourseContext';
 import type { QuestionDetail } from '../lib/types';
@@ -9,11 +9,13 @@ import { Card, CardContent } from '../components/ui/card';
 import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
 import { AiAnswerNotes } from '../components/AiAnswerNotes';
+import { cn } from '../lib/utils';
 
+// AI also gets an icon, so the badge doesn't rely on color alone (WCAG 1.4.1).
 const ROLE_BADGES = {
-  STUDENT: { label: 'Student', variant: 'outline' },
-  STAFF: { label: 'Course Staff', variant: 'default' },
-  AI: { label: 'AI-generated', variant: 'warning' },
+  STUDENT: { label: 'Student', variant: 'outline', icon: false },
+  STAFF: { label: 'Course Staff', variant: 'default', icon: false },
+  AI: { label: 'AI-generated', variant: 'ai', icon: true },
 } as const;
 
 export default function QuestionDetailPage() {
@@ -87,12 +89,19 @@ export default function QuestionDetailPage() {
 
       <div className="space-y-3">
         {question.posts.map((post) => (
-          <Card key={post.id} className={post.is_accepted ? 'border-success' : ''}>
+          <Card
+            key={post.id}
+            className={cn(
+              post.author_role === 'AI' && 'border-l-4 border-l-ai',
+              post.is_accepted && 'border-success'
+            )}
+          >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between gap-3 mb-2">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-primary">{post.author.display_name}</span>
                   <Badge variant={ROLE_BADGES[post.author_role].variant}>
+                    {ROLE_BADGES[post.author_role].icon && <Sparkles size={11} aria-hidden />}
                     {ROLE_BADGES[post.author_role].label}
                   </Badge>
                   <Badge variant="outline">{post.kind === 'ANSWER' ? 'Answer' : 'Follow-up'}</Badge>

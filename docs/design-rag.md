@@ -392,8 +392,10 @@ All four options need the citation URL computed when the answer is written. A po
 | Column | Meaning |
 |---|---|
 | `resource_id` | Nullable foreign key to `resources`, `ON DELETE SET NULL`; null for historical Q&A. Indexed, so C.6's count is `COUNT(DISTINCT post_id) … WHERE resource_id = ?`. |
-| `question_id` | Nullable; the cited thread, for historical Q&A |
+| `cited_question_id` | Nullable; the cited thread, for historical Q&A. Named apart from the post's own question so the two can't be confused (renamed from `question_id` on 2026-10-22, when it was built). |
 | `profile_id` | The ingestion profile the answer was retrieved from |
+
+**Labels** (built in `auto_answer.citation_label`): page title and section for syllabus and schedule (`Syllabus › Graded Component Details > Late Policy — Slip Days`), file and section for Markdown, file and page for PDFs (`lecture-10/slides.pdf, page 6`), the thread title for historical Q&A. The exact location is in the URL (C.4).
 
 **Decided by / date:** yding275, 2026-10-14
 
@@ -455,7 +457,8 @@ Whatever is chosen has to be done in **both** `frontend/student/src/pages/Questi
 
 **Decision: L1. L3 can come with T8's theme tokens; no question-list indicator for now.** Details settled after the Goldfish test:
 - The badge reads "AI-generated" in both apps.
-- While the answer isn't accepted, the disclaimer reads "Generated automatically from course materials. It may be wrong; check the sources." Once staff accept it, the line changes to "Checked by course staff.", so the post never says both "may be wrong" and "verified".
+- While the answer isn't accepted, the student app's note reads "Written automatically and not yet checked by staff, so it may be wrong; check the sources below. Still stuck? Post a follow-up." ("check the sources" only when there are any). The staff app's note asks staff to mark it verified or post a correcting answer. Once staff accept it the note goes away, since the header already says "Verified by staff", so the post never says both "may be wrong" and "verified". (Revised 2026-10-22 with T8's AI surfaces: the earlier "Checked by course staff." line repeated the header.)
+- The badge has its own violet `ai` color token and a sparkle icon, and the card a violet left stripe (green once verified), so the label doesn't rely on color alone. Each source shows its kind ("PDF", "Past question") unless the label already starts with it.
 - Citations are listed under the body as links named by their `label`. Similarity scores are shown in the staff app only.
 - Each app rewrites a historical Q&A citation's `/student/` path to its own base path when it renders it, so a staff member stays in the staff app.
 
@@ -1199,6 +1202,13 @@ What can actually change an eval profile:
   - **This needs the Infinity image and the embedding model versions pinned** (B.6). Otherwise identical chunks don't produce identical vectors.
 - **Build now:** a plain `frozen` flag, plus the VM checklist below. After a lost volume, staff unfreeze, re-upload, re-ingest and refreeze, and the harness is re-run and its report recommitted.
 
+**Implemented 2026-10-25:** Resources now offers Freeze and a deliberate
+Unfreeze confirmation using `PATCH /courses/{course_id}/rag/profiles/{id}/freeze`.
+Only course staff/admin can change it. The operation waits for the ingestion
+lock before changing the flag and its audit fields, so an in-flight ingestion
+cannot keep writing after freezing returns. Queued jobs subsequently see the
+frozen flag. Requests and lookups remain scoped to the course.
+
 #### Position: two kinds of course
 
 | | Eval course: the seeded "AI-Assisted Software Development" on the VM | Real courses |
@@ -1639,8 +1649,8 @@ POST /api/courses/{course_id}/rag/compare     (require_course_staff: course staf
 
 | Column | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` once the course has a live profile; set to `false` in the eval course (D.1) | When false, no auto-answers are posted in this course |
-| `live_profile_id` | The course's first ingested profile | The profile auto-answering queries |
+| `enabled` | `false` until staff explicitly enable and save; keep `false` in the eval course (D.1) | When false, no auto-answers are posted in this course |
+| `live_profile_id` | None until staff select a profile belonging to this course | The profile auto-answering queries |
 | `similarity_threshold` | The `baseline` value in `eval/configs.json` (the team's chosen default, 0.45; see D.9) | Applied exactly as in D.2 |
 | `system_prompt` | T5's baseline guardrail, verbatim: "Only use the information provided in the tagged context to answer questions. If the context does not contain enough information to answer, say so rather than guessing." | |
 | `generation_model` | `qwen2.5:1.5b` (T6 baseline) | Checked against Ollama's list of pulled models when saved |
@@ -1648,6 +1658,18 @@ POST /api/courses/{course_id}/rag/compare     (require_course_staff: course staf
 
 - **The defaults come from backend settings** (`config.py`, set from `.env`) that match the `configs.json` baseline. So a new course behaves exactly like the configuration the report measured.
 - **Staff can change them per course** (staff only).
+- **Settings surface (2026-10-24):** the staff app's `/ai-settings` page uses
+  `GET`/`PUT /api/courses/{course_id}/rag/settings` and
+  `GET /api/courses/{course_id}/rag/generation-models`. Reading a course with
+  no settings returns disabled defaults without writing a row. Staff must
+  select a same-course profile to enable answers; there is no automatic
+  activation when a profile is created. Enabling or changing the model
+  checks Ollama's pulled models, while disabling an unchanged model works
+  even if Ollama is offline. Saves record the staff user and timestamp.
+- **T4 connected (2026-10-24):** `rag_sources.load_profile` checks course
+  ownership and maps `IngestionProfile` to `ProfileRef`; auto-answering uses
+  the same `ChromaChunkReader` as compare. Only a missing collection is an
+  empty result; a Chroma outage propagates and records a failed run.
 - **Both paths run the same code.** Auto-answering builds a `QueryConfig` from this row and calls the same `run_pipeline` that `/rag/compare` uses. The pipeline the harness measures is the one that answers students.
 - **No course is ever missing settings.** If a course has no row, or no live profile, auto-answering records a `skipped_disabled` run (E.3) and posts nothing.
 

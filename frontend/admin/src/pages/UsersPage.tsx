@@ -15,6 +15,7 @@ interface User {
   role: string;
   created_at: string;
   last_login: string | null;
+  is_system: boolean;
 }
 
 export default function UsersPage() {
@@ -106,7 +107,9 @@ export default function UsersPage() {
                 {u.display_name || u.username || u.netid}
               </p>
               <p className="text-muted text-sm">
-                {u.username ? `@${u.username}` : u.netid} · {u.role}
+                {u.is_system
+                  ? 'System account · posts AI answers'
+                  : `${u.username ? `@${u.username}` : u.netid} · ${u.role}`}
               </p>
             </div>
           </Card>

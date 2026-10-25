@@ -93,12 +93,24 @@ default) before the roster or staff service parses them.
 | `GET`, `POST /courses/{id}/rag/profiles` | `POST` validates the model against `INFINITY_ENDPOINTS` and every chunk `size` against `max_embed_tokens` (422); 409 on a duplicate name. There's no edit endpoint (D.5). |
 | `POST /courses/{id}/rag/compare` | The T6 dry run (D.6). Body: `question`, `ingestion_profile` (a name), `similarity_threshold`, `system_prompt`, `generation_model`; unknown fields are 422. 404 for an unknown profile; 422 `MODEL_NOT_AVAILABLE` for a model Ollama hasn't pulled, never a fallback; 503 if Infinity or Ollama is down. Returns `matched`, `retrieved_chunks` (at or above the threshold), `answer` (null when nothing matched) and `metrics` (never null). Writes nothing; logs one `rag_compare` line with the unfiltered top k. |
 | `POST /courses/{id}/rag/profiles/{pid}/backfill` | **202**. Re-ingests every resource and the historical Q&A into one profile; 409 if it's frozen. Creating a profile does this automatically. |
+| `PATCH /courses/{id}/rag/profiles/{pid}/freeze` | `{frozen: bool}`; course staff/admin only. Waits for active ingestion, records/clears `frozen_at` and `frozen_by_user_id`, and returns the profile. Queued ingestion and historical reindex skip frozen profiles. |
 | `GET /courses/{id}/rag/resources` | Every resource with its `sync_status` |
 | `POST /courses/{id}/rag/resources` | Registers a syllabus or schedule page by URL and returns **202**. The URL is checked first (422 for a non-public host); 409 if the course has no unfrozen profile. It commits, then queues `services.ingestion.run_ingestion`. |
 | `GET /courses/{id}/rag/resources/{rid}` | Poll this until `sync_status` is `DONE` or `FAILED` |
 | `POST /courses/{id}/rag/resources/upload/preview` | Multipart: `file`, `resource_type`, `source_base`, optional `keep_top_folder`. Stores nothing; returns every file's link path and what was skipped (C.4). |
 | `POST /courses/{id}/rag/resources/upload` | The same fields plus `title`. Stores the files under `FILES_DIR`, returns **202** and queues ingestion. A `.html` page for a syllabus or schedule; a `.md`, `.pdf` or `.zip` for a repository. |
 | `GET /courses/{id}/rag/profiles/{pid}/resources/{rid}/chunks` | The resource's chunks in one profile, each with its `citation_url`, for checking fragments |
+
+## `rag_settings.py`: live automatic answers
+
+All three endpoints require course staff (or global admin); the student app
+surface remains forbidden even for a staff account.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /courses/{id}/rag/settings` | Saved settings, or disabled `RAG_DEFAULT_*` values without creating a row. Does not depend on Ollama. |
+| `PUT /courses/{id}/rag/settings` | Full replacement: `enabled`, `live_profile_id`, `similarity_threshold`, `system_prompt`, `generation_model`. Requires a same-course profile when enabling; model availability is checked when enabling or changing the model. Turning off an unchanged model works offline. Commits and returns the settings with audit fields. |
+| `GET /courses/{id}/rag/generation-models` | Sorted names from Ollama's pulled models; 503 if unavailable. |
 
 ## `files.py`: citation links to stored files
 

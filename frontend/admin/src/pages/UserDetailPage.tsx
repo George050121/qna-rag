@@ -18,6 +18,7 @@ interface UserWithAccess {
   display_name: string | null;
   email: string | null;
   role: string;
+  is_system: boolean;
   course_access: { course_id: number; role: string }[];
 }
 
@@ -73,41 +74,50 @@ export default function UserDetailPage() {
         {user.display_name || user.username || user.netid}
       </h2>
       <p className="text-muted text-sm mb-6">
-        {user.username ? `@${user.username}` : user.netid} · {user.email ?? 'no email'} ·{' '}
-        {user.role}
+        {user.is_system ? (
+          'System account. AI answers are posted as this user; it has no password, ' +
+          "can't sign in and needs no course access, so it can't be changed here."
+        ) : (
+          <>
+            {user.username ? `@${user.username}` : user.netid} · {user.email ?? 'no email'} ·{' '}
+            {user.role}
+          </>
+        )}
       </p>
 
-      <Card className="mb-6">
-        <CardHeader>
-          <h3 className="text-lg font-semibold text-primary">Grant Course Access</h3>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={grantAccess} className="flex gap-3 flex-wrap items-center">
-            <select
-              value={selectedCourse}
-              onChange={(e) => setSelectedCourse(e.target.value)}
-              className="rounded-lg border border-line bg-surface px-3 py-2 text-primary flex-1 min-w-40"
-            >
-              <option value="">Select a course…</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.semester})
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value as 'STUDENT' | 'STAFF')}
-              className="rounded-lg border border-line bg-surface px-3 py-2 text-primary"
-            >
-              <option value="STUDENT">Student</option>
-              <option value="STAFF">Staff</option>
-            </select>
-            <Button type="submit">Grant</Button>
-          </form>
-          {error && <p className="text-danger text-sm mt-2">{error}</p>}
-        </CardContent>
-      </Card>
+      {!user.is_system && (
+        <Card className="mb-6">
+          <CardHeader>
+            <h3 className="text-lg font-semibold text-primary">Grant Course Access</h3>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={grantAccess} className="flex gap-3 flex-wrap items-center">
+              <select
+                value={selectedCourse}
+                onChange={(e) => setSelectedCourse(e.target.value)}
+                className="rounded-lg border border-line bg-surface px-3 py-2 text-primary flex-1 min-w-40"
+              >
+                <option value="">Select a course…</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.semester})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value as 'STUDENT' | 'STAFF')}
+                className="rounded-lg border border-line bg-surface px-3 py-2 text-primary"
+              >
+                <option value="STUDENT">Student</option>
+                <option value="STAFF">Staff</option>
+              </select>
+              <Button type="submit">Grant</Button>
+            </form>
+            {error && <p className="text-danger text-sm mt-2">{error}</p>}
+          </CardContent>
+        </Card>
+      )}
 
       <h3 className="text-lg font-semibold text-primary mb-3">Course Access</h3>
       {user.course_access.length === 0 ? (

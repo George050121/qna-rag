@@ -27,7 +27,7 @@ from ..schemas.qa import (
     QuestionDetail,
     QuestionSummary,
 )
-from ..services import ingestion, qa_service
+from ..services import auto_answer, ingestion, qa_service
 
 router = APIRouter(tags=["qa"])
 logger = structlog.get_logger()
@@ -152,9 +152,13 @@ async def create_question(
     body: QuestionCreate,
     member: Annotated[CourseMember, Depends(require_course_member)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     question = await qa_service.create_question(db, course_id, member.user, body)
     await db.commit()
+    # Queued after the commit, with ids only, so the task finds the question
+    # and the student isn't kept waiting for generation (E.1).
+    background_tasks.add_task(auto_answer.auto_answer, course_id, question.id)
     return qa_service.serialize_question_detail(question)
 
 

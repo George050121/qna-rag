@@ -18,6 +18,7 @@ export default {
         danger: { DEFAULT: token('danger'), hover: token('danger-hover'), fg: token('danger-fg') },
         success: token('success'),
         warning: token('warning'),
+        ai: token('ai'),
       },
       fontFamily: {
         sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],

@@ -1,3 +1,14 @@
+export interface RagSettings {
+  course_id: number;
+  enabled: boolean;
+  live_profile_id: number | null;
+  similarity_threshold: number;
+  system_prompt: string;
+  generation_model: string;
+  updated_at: string | null;
+  updated_by_user_id: string | null;
+}
+
 export interface MyCourse {
   id: number;
   name: string;

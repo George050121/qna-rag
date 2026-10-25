@@ -30,6 +30,7 @@ from ..schemas.rag import (
     CompareRequest,
     CompareResponse,
     ProfileCreate,
+    ProfileFreezeUpdate,
     ProfileResponse,
     ResourceResponse,
     UploadPreview,
@@ -37,7 +38,7 @@ from ..schemas.rag import (
 )
 from ..services import file_store, qa_service, vector_store
 from ..services.citations import citation_url
-from ..services.ingestion import run_ingestion, run_profile_backfill
+from ..services.ingestion import run_ingestion, run_profile_backfill, set_profile_frozen
 from ..services.pipeline import ProfileRef, QueryConfig, run_pipeline
 from ..services.tokens import SPECIAL_TOKENS, count_tokens
 from ..services.url_fetch import FetchError, check_url
@@ -160,6 +161,22 @@ async def backfill_profile(
         raise ConflictError("This profile is frozen; unfreeze it first")
     background.add_task(run_profile_backfill, profile.id)
     return {"queued": True}
+
+
+@router.patch(
+    "/courses/{course_id}/rag/profiles/{profile_id}/freeze",
+    response_model=ProfileResponse,
+)
+async def freeze_profile(
+    course_id: int,
+    profile_id: int,
+    body: ProfileFreezeUpdate,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> IngestionProfile:
+    return await set_profile_frozen(
+        db, course_id, profile_id, member.user.id, body.frozen
+    )
 
 
 async def _get_profile(

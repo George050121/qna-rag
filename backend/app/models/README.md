@@ -8,10 +8,10 @@ autogenerates migrations from these classes, so a schema change starts here.
 |---|---|---|
 | `user.py` | `User` | `users` |
 | `course.py` | `Course`, `CourseRoster`, `UserCourseAccess` | `courses`, `course_rosters`, `user_course_access` |
-| `qa.py` | `Category`, `Question`, `QuestionCategory`, `Post` | `categories`, `questions`, `question_categories`, `posts` |
+| `qa.py` | `Category`, `Question`, `QuestionCategory`, `Post`, `PostCitation` | `categories`, `questions`, `question_categories`, `posts`, `post_citations` |
 | `resource.py` | `Resource`, `ResourceFile` | `resources`, `resource_files` |
-| `rag.py` | `IngestionProfile` | `ingestion_profiles` |
-| `__init__.py` | Re-exports all eleven models | |
+| `rag.py` | `IngestionProfile`, `CourseRagSettings`, `RagRun` | `ingestion_profiles`, `course_rag_settings`, `rag_runs` |
+| `__init__.py` | Re-exports all models | |
 
 ## Entity relationships
 
@@ -92,11 +92,10 @@ The `Enum` columns are MySQL `ENUM` types. Adding a value, such as a new
 
 ## Where the RAG feature touches this directory
 
-- **An AI-written answer:** `Post.author_role` only allows `STUDENT` and
-  `STAFF`, so an AI answer needs a new enum value plus a migration (T3 says
-  to extend the schema, not work around it). `Post.author_user_id` is
-  non-null, so AI posts also need a user to belong to, such as a system
-  account created at startup the way `services/bootstrap.py` creates `grader`.
+- **An AI-written answer:** `Post.author_role` has the value `AI` (migration
+  003), and AI posts belong to the system user `AI_USER_ID` in `user.py`,
+  which `services/bootstrap.py` creates at startup (design A.1). Its sources
+  are `PostCitation` rows, `post.citations` in order (A.2).
 - **Staff acceptance:** if the AI post's `kind` is `ANSWER`, the existing
   `is_accepted` fields and accept endpoint work unchanged. That's what T5's
   "same mechanism" requirement asks for.

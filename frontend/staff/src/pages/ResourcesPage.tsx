@@ -81,6 +81,22 @@ function ProfilesCard({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [queued, setQueued] = useState<number | null>(null);
+  const [freezing, setFreezing] = useState<number | null>(null);
+  const [unfreezeId, setUnfreezeId] = useState<number | null>(null);
+
+  async function setFrozen(profileId: number, frozen: boolean) {
+    setError('');
+    setFreezing(profileId);
+    try {
+      await api.patch(`/courses/${courseId}/rag/profiles/${profileId}/freeze`, { frozen });
+      setUnfreezeId(null);
+      await onChange();
+    } catch (err) {
+      setError(errorText(err, 'Could not update the profile freeze state'));
+    } finally {
+      setFreezing(null);
+    }
+  }
 
   async function backfill(profileId: number) {
     setError('');
@@ -174,6 +190,18 @@ function ProfilesCard({
                 >
                   {queued === p.id ? 'Queued' : 'Re-ingest'}
                 </Button>
+              )}
+              <Button variant="outline" size="sm" disabled={freezing !== null}
+                aria-label={`${p.frozen ? 'Unfreeze' : 'Freeze'} ${p.name}`}
+                onClick={() => p.frozen ? setUnfreezeId(p.id) : void setFrozen(p.id, true)}>
+                {freezing === p.id ? 'Waiting for ingestion…' : p.frozen ? 'Unfreeze' : 'Freeze'}
+              </Button>
+              {unfreezeId === p.id && (
+                <div className="w-full rounded-lg border border-line p-3 space-y-2" role="group" aria-label="Confirm unfreeze">
+                  <p className="text-warning">Unfreezing lets ingestion change this profile. Re-run the harness and commit a new report before relying on evaluation results.</p>
+                  <Button size="sm" disabled={freezing !== null} onClick={() => void setFrozen(p.id, false)}>Confirm unfreeze</Button>
+                  <Button size="sm" variant="ghost" disabled={freezing !== null} onClick={() => setUnfreezeId(null)}>Cancel</Button>
+                </div>
               )}
             </li>
           ))}

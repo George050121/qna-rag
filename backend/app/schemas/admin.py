@@ -130,6 +130,7 @@ class UserResponse(BaseModel):
     role: str
     created_at: datetime
     last_login: datetime | None
+    is_system: bool = False  # the AI system user (A.1)
 
 
 # ---------------------------------------------------------------------------

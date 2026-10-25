@@ -9,7 +9,7 @@ default.
 | File | Exports | Variants |
 |---|---|---|
 | `button.tsx` | `Button` | `variant`: `default` (accent), `outline`, `ghost`, `destructive`; `size`: `sm`, `md`, `lg`. Disabled buttons fade and ignore clicks. |
-| `badge.tsx` | `Badge` | `default` (accent), `success`, `warning`, `outline`. Small uppercase labels. Used for OPEN/CLOSED status, categories and author role. |
+| `badge.tsx` | `Badge` | `default` (accent), `success`, `warning`, `ai`, `outline`. Small uppercase labels. Used for OPEN/CLOSED status, categories and author role; `ai` (violet, with a sparkle icon) marks AI-generated posts. |
 | `card.tsx` | `Card`, `CardHeader`, `CardContent` | No variants; header and content only add padding. |
 | `input.tsx` | `Input` | Text input; border uses `line` so it meets 3:1 against the surface. |
 | `textarea.tsx` | `Textarea` | Multi-line version of `Input`. |
