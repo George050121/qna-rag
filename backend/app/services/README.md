@@ -16,6 +16,14 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `generation.py` | Ollama client: one generation at a time (process-wide lock), pulled-model check, Ollama's own timings | the RAG pipeline |
 | `prompting.py` | The tagged context and question (one tag per resource type, `<`/`>` escaped), and the refusal check | the RAG pipeline, auto-answering |
 
+| `ingestion.py` | The background ingestion job for a registered resource, and the startup sweep of interrupted jobs | `routers/rag.py`, the lifespan hook in `main.py` |
+| `url_fetch.py` | Fetch a registered URL, refusing internal addresses on every redirect hop | `ingestion.py`, `routers/rag.py` |
+| `html_extract.py` | Split a syllabus or schedule page into blocks and structural units | `ingestion.py` |
+| `chunking.py` | Cut units into chunks with the profile's fallback chunker | `ingestion.py` |
+| `citations.py` | Choose and check Text Fragment terms; build every citation link | `ingestion.py`, `routers/rag.py` |
+| `tokens.py` | Count tokens with the reference (MiniLM) tokenizer | `chunking.py` via `ingestion.py`, `routers/rag.py` |
+| `vector_store.py` | ChromaDB client: one collection per (course, profile); `ChromaChunkReader` is the pipeline's read-only `ChunkReader` | `ingestion.py`, `routers/rag.py`, the RAG pipeline |
+
 ## Transactions: services flush, callers commit
 
 Services call `db.flush()` to send writes and get generated ids, but **never
@@ -148,3 +156,33 @@ retries every 5 seconds instead of crashing, so startup simply waits for
   propagate.
 - **One backend worker.** The generation lock in `generation.py` only works
   within one process, so uvicorn must run without `--workers` (design D.3).
+
+
+## Ingestion (T4)
+
+The design is `docs/design-rag.md`, sections C and D.5; this is how the code
+maps onto it.
+
+- **`ingestion.run_ingestion` is the one service that commits.** It runs as a
+  background job after the request has finished, so there is no caller left
+  to commit. It opens its own session (`AsyncSessionLocal`) and commits each
+  `sync_status` change (`RUNNING`, then `DONE` or `FAILED`) so staff can poll
+  them.
+- **One job at a time**, behind a lock in `ingestion.py` that is separate from
+  the generation lock. Parsing, chunking, fragment checks and every ChromaDB
+  call run in a worker thread (`asyncio.to_thread`); the chromadb client is
+  synchronous.
+- **The pipeline of one page:** `url_fetch.fetch` → `html_extract.parse_page`
+  (blocks and units) → `chunking.chunk_page` (spans of blocks) →
+  `citations.choose_fragment` per chunk → `embeddings.embed` → a
+  `vector_store.CollectionWriter` per unfrozen profile.
+- **Writing a resource's chunks** records its old chunk ids, adds the new
+  chunks under random ids, then deletes the recorded ids (C.6). A chunk whose
+  `content_hash` is unchanged reuses its stored vector instead of calling
+  Infinity.
+- **Every link comes from `citations.citation_url`**, built from a chunk's
+  metadata alone, so answering never needs a MySQL lookup (D.6).
+- **Tests:** `tests/unit/test_citations.py` reproduces the C.5 table against
+  `eval/sample_data/web/syllabus.html`; `test_chunking.py` and
+  `test_url_fetch.py` cover units, windows and the URL guard. They need no
+  running services.

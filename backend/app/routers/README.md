@@ -12,6 +12,7 @@ actual work to `app/services/`.
 | `auth.py` | `/api/auth` | Anyone. Login, token exchange, refresh and logout. |
 | `qa.py` | `/api` | Logged-in course members. Some actions are staff only. |
 | `admin.py` | `/api/admin` | Global `ADMIN` only, on every route. |
+| `rag.py` | `/api` | Course staff (and global admins), on every route. Ingestion profiles and course resources. |
 
 ## How permissions are applied
 
@@ -81,6 +82,16 @@ so the frontend can redraw the thread from the response.
 
 CSV uploads go through `read_upload_capped` in `common/uploads.py` (2 MB
 default) before the roster or staff service parses them.
+
+## `rag.py`: ingestion profiles and resources
+
+| Endpoint | Notes |
+|---|---|
+| `GET`, `POST /courses/{id}/rag/profiles` | `POST` validates the model against `INFINITY_ENDPOINTS` and every chunk `size` against `max_embed_tokens` (422); 409 on a duplicate name. There's no edit endpoint (D.5). |
+| `GET /courses/{id}/rag/resources` | Every resource with its `sync_status` |
+| `POST /courses/{id}/rag/resources` | Registers a syllabus or schedule page by URL and returns **202**. The URL is checked first (422 for a non-public host); 409 if the course has no unfrozen profile. It commits, then queues `services.ingestion.run_ingestion`. |
+| `GET /courses/{id}/rag/resources/{rid}` | Poll this until `sync_status` is `DONE` or `FAILED` |
+| `GET /courses/{id}/rag/profiles/{pid}/resources/{rid}/chunks` | The resource's chunks in one profile, each with its `citation_url`, for checking fragments |
 
 ## Commits
 

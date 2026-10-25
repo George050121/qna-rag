@@ -5,7 +5,7 @@
 > - **Sections A and B are decided** by the T5 owner (yding275). Each still lists every option considered.
 > - **Sections C–F are positions:** what we will build, with the alternatives we rejected and the tests behind them.
 >
-> Not yet tested or verified: Text Fragments on `schedule.html` and in Firefox and Safari (C.5); PDF `#page=N` in a normal browser window (C.4); Ollama's timing field names and `seed` support (D.3, D.8); which input limit Infinity applies (C.7); `/proc/stat` on the VM (D.3); ChromaDB's collection-name rule for the pinned version (D.5); MiniLM's training length (C.7); memory use and generation time on 4 vCPUs (B.7, F.2).
+> Not yet tested or verified: Text Fragments in Firefox and Safari (C.5); PDF `#page=N` in a normal browser window (C.4); Ollama's timing field names and `seed` support (D.3, D.8); which input limit Infinity applies (C.7); `/proc/stat` on the VM (D.3); ChromaDB's collection-name rule for the pinned version (D.5); MiniLM's training length (C.7); memory use and generation time on 4 vCPUs (B.7, F.2).
 
 ## Revision after the Goldfish test (2026-10-14)
 
@@ -735,7 +735,10 @@ ChromaDB metadata values must be scalars (string, number or boolean), so every f
 |---|---|---|---|
 | `resource_id` | int | all | Points back to the `resources` row. `-1` for `historical_qa`, which has no `resources` row. |
 | `resource_type` | str | all | `syllabus`, `schedule`, `repo_markdown`, `repo_pdf` or `historical_qa`. Also used for the structural tags in the prompt (T5). |
-| `section_path` | str | all | For example `Graded Component Details > Late Policy — Slip Days`. Built per resource type by the structural rules in D.5. Used as the citation's label and in the prompt tags. |
+| `source_kind` | str | all | `url` (fetched or cloned), `upload`, or `thread` for `historical_qa`. Picks the link target in C.4. |
+| `source_base` | str | all except historical_qa | The resource's `source_base` (C.4), copied onto the chunk. |
+| `source_title` | str | all except historical_qa | The resource's title as staff entered it, e.g. `Syllabus`. The `source` attribute of a web page's prompt tag (D.8). |
+| `section_path` | str | all | For example `Graded Component Details > Projects > Late Policy — Slip Days`. Built per resource type by the structural rules in D.5. Used as the citation's label and in the prompt tags. |
 | `chunk_index` | int | all | Order of the chunk within its resource |
 | `content_hash` | str | all | Hash of the chunk text, so re-sync can reuse an unchanged chunk's vector instead of embedding it again (C.6) |
 | `frag_prefix`, `frag_start`, `frag_end`, `frag_suffix` | str | syllabus, schedule | The Text Fragment terms chosen by C.5, stored decoded (unencoded). Empty strings where not used. |
@@ -749,6 +752,8 @@ ChromaDB metadata values must be scalars (string, number or boolean), so every f
 | `window_index`, `window_count` | int | historical_qa | *Later* (C.7): which search window of the pair this entry is. Until then, always `0` and `1`. |
 
 The ChromaDB collection already tells you the course and ingestion profile, so neither is stored per chunk.
+
+**Why `source_kind`, `source_base` and `source_title` are copied onto every chunk** (added 2026-10-19, when ingestion was built): the link builder (C.4) needs the first two, the prompt (D.8) needs the title, and D.6 has the pipeline read only the profile from MySQL. With them on the chunk, a citation is built from the retrieved chunk alone. They're raw fields, not a finished link, so C.2's position still holds: fixing the link format means fixing one function. A changed `source_base` is a new resource, so the copies never go stale.
 
 **Chunk ids are random (a UUID per chunk), never derived from the content.** Re-sync (C.6) deletes a resource's old chunks by the ids it recorded before writing the new ones. If ids came from `content_hash`, an unchanged chunk would get the same id in both versions and be deleted along with the old ones.
 
@@ -967,6 +972,30 @@ Checking against more text than the browser searches is always safe. Hiding text
 
 **Also observed:** a start term alone, `Hard%20cutoff`, highlighted the lowercase "hard cutoff" in the Common Questions list near the top of the page, not the "Hard cutoff:" line in the Late Policy list. That confirms matching ignores case and takes the first match.
 
+#### The ingestion test on both pages (2026-10-19)
+
+**What we tested:** both sample pages ingested by URL into the baseline `sliding-window` profile (size 200, overlap 40), then **every** stored fragment opened in headless Chrome with a window tall enough that the page doesn't scroll, and the highlight found by its color. The unit tests in `tests/unit/test_citations.py` reproduce rows 1–14 above.
+
+| Page | Chunks | Checker result | First Chrome run | After the two fixes below |
+|---|---|---|---|---|
+| `syllabus.html` | 35 | 35 `exact` | 35 highlighted | 35 highlighted |
+| `schedule.html` | 56, then 52 | all `exact` | **44 of 56** highlighted | **52 of 52** highlighted |
+
+Five syllabus fragments needed a `prefix-` ("Quizzes:", "Projects:" and "Exams:" repeat earlier on the page, and so does "AI Use Policy"), each taken from the block before the chunk, and all five highlighted. None needed a `-suffix`.
+
+The checker passed all 12 failures, because each one failed for a reason the check text didn't model:
+
+| Cause | Example | Fix |
+|---|---|---|
+| A term ran into **screen-reader-only text**: every schedule link ends in `<span class="sr-only"> (opens in new tab)</span>` | `…,Docker%20Desktop%20%28opens%20in%20new%20tab%29` | `sr-only`, `visually-hidden` and `screen-reader-text` elements are their own block outside the main content: still in the check text, never in a chunk or a term. This also removes the phrase from embedded text, 44 times on the schedule. |
+| A term crossed **`&nbsp;`**: the unit banners are `<strong>Unit 2 — Smart Applications</strong> &nbsp; Weeks 6–10` | `…,2%20%E2%80%94%20Smart%20Applications%20Weeks%206%E2%80%9310` | `&nbsp;` ends a block, like `<br>`. |
+
+**Two more rules** came out of building the chooser:
+- **`<br>` ends a block.** The schedule puts each `Read:`/`Due:` line after a `<br>`. Whether Chrome lets a term cross one wasn't tested; treating it as a boundary is the safe choice, since it only makes terms shorter.
+- **A `prefix-` or `-suffix` comes only from main-content blocks.** A prefix from the nav would be text the browser may hide (the collapsed menu, row 12), and then the fragment matches nothing. Row 10's chunk shows it: with no usable prefix, the start moves to the next block (`trimmed`), as Chrome confirmed.
+
+The section paths and links for the T4 confirmation: `Graded Component Details > Projects > Late Policy — Slip Days` gives row 2's link exactly, and `Week 1 > Thu: Lecture 1 — Course Introduction & Claude Code (Sep 03)` highlights that entry from its heading to its last line.
+
 #### Alternatives we rejected
 
 | Alternative | Why we rejected it |
@@ -980,9 +1009,7 @@ Checking against more text than the browser searches is always safe. Hiding text
 
 #### Not yet tested
 
-- **`eval/sample_data/web/schedule.html`.** It's larger, and its table cells are separate blocks, which may cause many `trimmed` or `none` results. This is the next thing to test.
 - **Firefox and Safari.** Only Chrome was tested.
-- **`&nbsp;`.** None appeared in visible text on the sample page.
 - **`,-suffix`.** No case needed it.
 - **Our test simulator got the prefix rule wrong.** It predicted row 8 would fail, and Chrome showed otherwise. The ingestion-time checker must allow a prefix from an earlier block.
 
@@ -1466,7 +1493,7 @@ Settled 2026-10-15 (Open items #1). The structural split produces **units**; a u
 
 | Type | Unit | `section_path` | Sample data |
 |---|---|---|---|
-| `syllabus` (HTML) | A section starting at each `h2` or `h3`. Inside a section, a **top-level list item that opens with a bold label** (`<li><b>Label:</b> …`) is its own unit. | The heading chain (the page's `h1` title left out), plus the label with its trailing colon removed | `syllabus.html` has 21 `h2` and no `h3`. Its subsections, such as "Late Policy — Slip Days" under `<h2>Graded Component Details</h2>`, are bold-labelled list items, which gives `Graded Component Details > Late Policy — Slip Days`. |
+| `syllabus` (HTML) | A section starting at each `h2` or `h3`. Inside a section, a **bold label followed by a list** starts a labelled group, which is its own unit: either a bold-only line right before a list (`<b>Quizzes:</b>` then `<ul>`), or a list item that opens with a bold label and contains a nested list (`<li><b>Late Policy — Slip Days:</b><ul>…`). Groups nest. A bold label with no list after it ("Hard cutoff:") stays in its unit. | The heading chain (the page's `h1` title left out), plus each enclosing label with its trailing colon removed | `syllabus.html` has 21 `h2` and no `h3`. Under `<h2>Graded Component Details</h2>`, `<b>Projects:</b>` introduces a list whose item `<b>Late Policy — Slip Days:</b>` has a nested list, which gives `Graded Component Details > Projects > Late Policy — Slip Days`. |
 | `schedule` (HTML) | One **dated entry**: each `h3` with the content up to the next heading. If a schedule is a table instead, one row. | `Week N > <the entry's heading>`, or for a table, the row's date cells | `schedule.html` has no table: an `h2` per week and an `h3` per day (44 entries), e.g. `Week 1 > Thu: Lecture 1 — Course Introduction & Claude Code (Sep 03)`. |
 | `repo_markdown` | A section starting at each `#`, `##` or `###` heading; `####` and deeper stay inside their section. Text before the first heading is its own unit. Headings inside fenced code blocks don't count. | The heading chain, `#` included (e.g. `Project 2: Buzzer — Instructions > Tasks > T1 — Team Git Workflow`) | Most files have one `#` title with `##`/`###` below; `p2-buzzer/docs/realtime.md` has three `#` headings, which is why `#` splits too. |
 | `repo_pdf` | One page | `Page N` | |
@@ -1629,7 +1656,7 @@ Added after the Goldfish test, which found the prompt format, k and the generati
 
 ```
 <context>
-<syllabus id="1" source="Syllabus" section="Graded Component Details > Late Policy — Slip Days">
+<syllabus id="1" source="Syllabus" section="Graded Component Details > Projects > Late Policy — Slip Days">
 …chunk text…
 </syllabus>
 <repo_markdown id="2" source="p2-buzzer/instructions.md" lines="40-62">
@@ -1878,13 +1905,14 @@ This list combines the per-section tables (C.8, D.1, D.3) with A, B, D.5–D.7 a
 | `backend/app/routers/auth.py` | Set the `file_session` cookie at password login, `/auth/exchange-temp` and `/auth/refresh`; clear it at logout | C.4 |
 | `backend/app/routers/admin.py` | `PUT` and `DELETE /admin/users/{id}` refuse the AI system user (409) | A.1 |
 | `backend/app/common/dependencies.py` | A file-route dependency that reads only `file_session` and applies the `require_course_member` rule | C.4 |
-| `backend/requirements.txt` | The ChromaDB client, pinned to match the server (B.6); a tokenizer library (C.7, D.5); a PDF text extractor; an HTML parser | B.6, C |
+| `backend/requirements.txt` | The ChromaDB client, pinned to match the server (`chromadb-client==1.5.9`, B.6); `tokenizers` and `huggingface_hub` (C.7, D.5); a PDF text extractor; `beautifulsoup4` with `html5lib`, which parses like a browser (the sample schedule leaves `<li>` unclosed, and fragments must match what the browser sees) | B.6, C |
 
 **New backend files**
 
 | File | Contents | Section |
 |---|---|---|
-| `backend/app/migrations/versions/002_*.py` | The enum change (A.1) and citations (A.2), plus the tables `resources`, `ingestion_profiles`, `course_rag_settings` and `rag_runs`. Written or checked by hand, because autogenerate may miss enum changes. | A, C.2, D.5, D.7, E.2 |
+| `backend/app/migrations/versions/002_resources_and_profiles.py` (T4, written 2026-10-19) | The tables `resources`, `resource_files` and `ingestion_profiles` | C.2, D.5 |
+| `backend/app/migrations/versions/003_*.py` (T5) | The enum change (A.1) and citations (A.2), plus the tables `course_rag_settings` and `rag_runs`, with `down_revision = "002"`. Written or checked by hand, because autogenerate may miss enum changes. | A, D.7, E.2 |
 | `backend/app/models/resource.py` | `Resource` (C.2): `source_base`, how it was provided, `sync_status` and `sync_error`, last SHA or hash; `ResourceFile` for stored files | C.2, D.5 |
 | `backend/app/models/rag.py` | `IngestionProfile` (D.5), `CourseRagSettings` (D.7), `RagRun` (E.2) | D, E |
 | `backend/app/schemas/rag.py` | Compare request and response, with every metric a number (D.3, D.6); resource, upload, profile and settings schemas | D |
@@ -1937,12 +1965,12 @@ The dates and owners come from `docs/schedule.md`. Each step ends with how to co
 4. **Confirm:** from inside the backend container, one Infinity embedding, one ChromaDB round trip and one Ollama generation each succeed.
 5. **Smoke test for speed and memory** (moved here from Oct 22 after the Goldfish test). With 4 CPUs given to Docker, time one gte-Qwen2 embedding of a 200-token chunk and one `qwen2.5:3b` answer to a 5-chunk prompt with the D.8 options, and watch `docker stats` during both. Record the numbers in B.7. If the 3b answer takes more than about 120 seconds, revisit `num_predict` or the comparison model before anything is built on them.
 
-**By Oct 17, jyu448 (T4): syllabus and schedule URLs, under a named profile from the start**
+**By Oct 17, jyu448 (T4): syllabus and schedule URLs, under a named profile from the start** (done 2026-10-19; results in C.5)
 1. Write the `002` migration and the `Resource`, `ResourceFile` and `IngestionProfile` models (C.2, D.5). Create the course's first profile.
 2. `html_extract.py`: blocks, chunk text and check text (C.5), and the HTML structural units with their `section_path` (D.5).
 3. `citations.py`: the term chooser and checker. **Confirm:** a unit test reproduces every row of the C.5 test table on `eval/sample_data/web/syllabus.html`. Then run the same test on `schedule.html` and record the results in C.5.
 4. `vector_store.py` and `ingestion.py`: background ingestion with `sync_status` (D.5), writing chunks with C.3 metadata and random ids into `c{course_id}-p{profile_id}`.
-5. **Confirm:** register both pages by URL; the request returns 202 and `sync_status` reaches `done`. ChromaDB has their chunks, with `section_path` values like `Graded Component Details > Late Policy — Slip Days` and `Week 1 > Thu: Lecture 1 — …`. A stored fragment opened in Chrome highlights its chunk.
+5. **Confirm:** register both pages by URL; the request returns 202 and `sync_status` reaches `done`. ChromaDB has their chunks, with `section_path` values like `Graded Component Details > Projects > Late Policy — Slip Days` and `Week 1 > Thu: Lecture 1 — …`. A stored fragment opened in Chrome highlights its chunk.
 
 **By Oct 19, jyu448 (T4): repositories, the upload fallback, historical Q&A and re-sync**
 1. Shallow clone with `GITLAB_TOKEN` (C.4); markdown sections with line ranges; PDF pages (C.3, D.5).
