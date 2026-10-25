@@ -27,6 +27,8 @@ from ..models.rag import IngestionProfile
 from ..models.resource import Resource, ResourceFile
 from ..schemas.rag import (
     ChunkResponse,
+    CompareRequest,
+    CompareResponse,
     ProfileCreate,
     ProfileResponse,
     ResourceResponse,
@@ -36,6 +38,7 @@ from ..schemas.rag import (
 from ..services import file_store, qa_service, vector_store
 from ..services.citations import citation_url
 from ..services.ingestion import run_ingestion, run_profile_backfill
+from ..services.pipeline import ProfileRef, QueryConfig, run_pipeline
 from ..services.tokens import SPECIAL_TOKENS, count_tokens
 from ..services.url_fetch import FetchError, check_url
 
@@ -416,3 +419,86 @@ async def upload_resource(
         skipped=len(plan.skipped),
     )
     return resource
+
+
+# ---------------------------------------------------------------------------
+# POST /rag/compare: the T6 dry run (D.6)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/courses/{course_id}/rag/compare", response_model=CompareResponse)
+async def rag_compare(
+    course_id: int,
+    body: CompareRequest,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict:
+    """Run one question through the pipeline with the given configuration and
+    return what it retrieved and answered. A dry run: it never creates a
+    Question or Post and never ingests (T6). The profile must already exist
+    (404); a generation model that isn't pulled gives 422, never a fallback."""
+    await qa_service.get_course(db, course_id)
+    result = await db.execute(
+        select(IngestionProfile).where(
+            IngestionProfile.course_id == course_id,
+            IngestionProfile.name == body.ingestion_profile,
+        )
+    )
+    profile = result.scalar_one_or_none()
+    if profile is None:
+        raise NotFoundError(f"Ingestion profile {body.ingestion_profile!r} not found")
+
+    config = QueryConfig(
+        profile=ProfileRef(
+            id=profile.id,
+            name=profile.name,
+            embedding_model=profile.embedding_model,
+            query_prefix=profile.query_prefix,
+        ),
+        similarity_threshold=body.similarity_threshold,
+        system_prompt=body.system_prompt,
+        generation_model=body.generation_model,
+    )
+    # The pipeline only reads: its chunk reader can only query (D.6, layer 2),
+    # and it never calls qa_service (layer 1).
+    outcome = await run_pipeline(
+        course_id, body.question, config, vector_store.ChromaChunkReader()
+    )
+
+    # The full unfiltered top k goes to the log, not a table: a row could be
+    # read as "persisted", which T6 forbids (D.2, D.6).
+    logger.info(
+        "rag_compare",
+        course_id=course_id,
+        profile=profile.name,
+        similarity_threshold=body.similarity_threshold,
+        generation_model=body.generation_model,
+        system_prompt=body.system_prompt[:80],
+        question=body.question[:200],
+        matched=outcome.matched,
+        candidates=[
+            {
+                "similarity": round(c.similarity, 4),
+                "resource_type": c.resource_type,
+                "section_path": c.metadata.get("section_path", ""),
+                "source_url": c.source_url,
+            }
+            for c in outcome.candidates
+        ],
+        metrics=outcome.metrics,
+        done_reason=outcome.done_reason,
+    )
+    return {
+        "matched": outcome.matched,
+        "retrieved_chunks": [
+            {
+                "resource_type": c.resource_type,
+                "source_url": c.source_url,
+                "similarity_score": round(c.similarity, 4),
+                "text": c.text,
+            }
+            for c in outcome.retrieved
+        ],
+        "answer": outcome.answer if outcome.matched else None,
+        "metrics": outcome.metrics,
+    }

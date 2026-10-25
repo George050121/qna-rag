@@ -2013,7 +2013,7 @@ The dates and owners come from `docs/schedule.md`. Each step ends with how to co
 3. A per-profile copy of historical Q&A (C.2).
 4. **Confirm:** all three profiles hold the sample data, and q12–q13 retrieve the same thread with the same score under `sliding-window` and `type-tailored`.
 
-**By Oct 21, jyu448 (T6): `/rag/compare`**
+**By Oct 21, jyu448 (T6): `/rag/compare`** (built 2026-10-24 in `routers/rag.py`, on `run_pipeline` and `ChromaChunkReader`; tests in `tests/integration/test_rag.py`)
 1. Implement D.6: validation, the separate read-only session, the `rag_compare` log line.
 2. Fill the metrics as in D.3, every value a number.
 3. **Confirm:** the harness runs end to end locally without errors, and the no-write test passes.
