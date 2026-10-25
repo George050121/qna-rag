@@ -42,6 +42,11 @@ def pytest_addoption(parser):
         default="http://localhost:8000",
         help="Backend base URL (default: http://localhost:8000)",
     )
+    parser.addoption(
+        "--repository-url",
+        default=None,
+        help="Small public HTTPS repository for the opt-in clone/re-sync acceptance test",
+    )
 
 
 @pytest.fixture(scope="session")
