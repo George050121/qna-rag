@@ -25,6 +25,10 @@ class Settings(BaseSettings):
         "http://localhost:8080,http://localhost:8000,http://localhost:5173"
     )
     FRONTEND_URL: str = "http://localhost:8080"
+    # HTTPS is the production default. The course's HTTP-only VM needs an
+    # explicit opt-out for read-only file citations; never changes refresh
+    # cookies or enables development login in production.
+    FILE_COOKIE_SECURE: bool = True
 
     # Bootstrap — set once to create the first admin; ignored once an admin exists
     ADMIN_USERNAME: str = ""
