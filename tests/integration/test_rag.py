@@ -338,3 +338,54 @@ class TestCompare:
             if r.status_code in (422, 503):
                 pytest.skip(f"Ollama or qwen2.5:1.5b unavailable: {r.json()['message']}")
         assert snapshot() == before
+
+
+# ---------------------------------------------------------------------------
+# Repository URLs and re-sync (T4; C.4, C.6)
+# ---------------------------------------------------------------------------
+
+
+class TestResync:
+    def test_uploads_are_updated_by_uploading_not_resync(
+        self, base_url, course_id, staff, ingested
+    ):
+        resource = ingested["SYLLABUS"]
+        r = httpx.post(
+            f"{base_url}/api/courses/{course_id}/rag/resources/{resource['id']}/resync",
+            headers=staff,
+            timeout=10.0,
+        )
+        assert r.status_code == 409
+
+    def test_unknown_resource_is_404(self, base_url, course_id, staff, profile):
+        r = httpx.post(
+            f"{base_url}/api/courses/{course_id}/rag/resources/999999/resync",
+            headers=staff,
+            timeout=10.0,
+        )
+        assert r.status_code == 404
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://git.doit.wisc.edu/group/project",  # must be https
+            "https://oauth2:secret@git.doit.wisc.edu/group/project",  # no credentials in URLs
+        ],
+    )
+    def test_bad_repository_urls_are_422(self, base_url, course_id, staff, profile, url):
+        r = httpx.post(
+            f"{base_url}/api/courses/{course_id}/rag/resources",
+            json={"resource_type": "REPOSITORY", "title": "repo", "url": url},
+            headers=staff,
+            timeout=10.0,
+        )
+        assert r.status_code == 422
+
+    def test_students_cannot_resync(self, base_url, course_id, student_token, ingested):
+        resource = ingested["SYLLABUS"]
+        r = httpx.post(
+            f"{base_url}/api/courses/{course_id}/rag/resources/{resource['id']}/resync",
+            headers=admin_headers(student_token),
+            timeout=10.0,
+        )
+        assert r.status_code == 403

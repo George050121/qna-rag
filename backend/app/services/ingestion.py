@@ -33,7 +33,7 @@ from ..common.exceptions import NotFoundError
 from ..database import AsyncSessionLocal
 from ..models.rag import IngestionProfile
 from ..models.resource import Resource, ResourceFile
-from . import citations, file_store, historical_qa
+from . import citations, file_store, historical_qa, repo_clone
 from .chunking import (
     Chunk,
     EmbedUnits,
@@ -46,7 +46,7 @@ from .citations import Fragment
 from .embeddings import embed, endpoint_for
 from .html_extract import Page, parse_page
 from .tokens import REFERENCE_MODEL, count_tokens, truncate_for_model
-from .url_fetch import FetchError, fetch
+from .url_fetch import FetchError, check_url, fetch
 from .vector_store import CollectionWriter
 
 logger = structlog.get_logger()
@@ -127,6 +127,7 @@ class _Document:
     page: Page | None = None  # HTML
     text: str = ""  # markdown
     pages: list[str] = field(default_factory=list)  # PDF
+    commit_sha: str = ""  # a cloned repository's commit (C.3)
 
 
 def _base_metadata(
@@ -151,7 +152,7 @@ def _base_metadata(
         "frag_status": "",
         "frag_note": "",
         "rel_path": doc.rel_path,
-        "commit_sha": "",
+        "commit_sha": doc.commit_sha,
         "line_start": -1,
         "line_end": -1,
         "page_start": -1,
@@ -352,17 +353,94 @@ def _parse_stored(resource: Resource, files: list[ResourceFile]) -> list[_Docume
     return docs
 
 
-async def _load_upload(db, resource: Resource) -> list[_Document]:
+async def _stored_files(db, resource: Resource) -> list[ResourceFile]:
     result = await db.execute(
         select(ResourceFile)
         .where(ResourceFile.resource_id == resource.id)
         .order_by(ResourceFile.rel_path)
     )
-    files = list(result.scalars().all())
+    return list(result.scalars().all())
+
+
+async def _load_upload(db, resource: Resource) -> list[_Document]:
+    files = await _stored_files(db, resource)
     if not files:
         raise IngestionError("The upload has no stored files")
     resource.last_synced_hash = _sha256("".join(f.content_hash for f in files))
     return await asyncio.to_thread(_parse_stored, resource, files)
+
+
+async def _load_stored_clone(db, resource: Resource) -> list[_Document]:
+    """A cloned repository's stored files, at the commit already ingested:
+    used when backfilling a new profile, so every profile holds the same
+    commit (re-cloning here could silently give one profile newer content)."""
+    files = await _stored_files(db, resource)
+    docs = await asyncio.to_thread(_parse_stored, resource, files)
+    for doc in docs:
+        doc.commit_sha = resource.last_synced_hash or ""
+    return docs
+
+
+async def _load_clone(
+    resource: Resource,
+) -> tuple[list[_Document], list[ResourceFile]]:
+    """Shallow-clone the repository again; store its files under new keys.
+
+    The new ResourceFile rows aren't added yet: `_swap_files` does that once
+    the chunks are written (C.6).
+    """
+    clone_url, _ = repo_clone.repository_location("https://" + resource.source_base)
+    await check_url(clone_url)
+    try:
+        repo = await asyncio.to_thread(repo_clone.clone, clone_url)
+    except repo_clone.CloneError as exc:
+        raise IngestionError(str(exc))
+
+    rows: list[ResourceFile] = []
+    try:
+        for uploaded in repo.files:
+            key, digest = await asyncio.to_thread(file_store.save, uploaded.data)
+            rows.append(
+                ResourceFile(
+                    resource_id=resource.id,
+                    rel_path=uploaded.rel_path,
+                    storage_key=key,
+                    content_hash=digest,
+                    content_type=uploaded.content_type,
+                    size_bytes=len(uploaded.data),
+                )
+            )
+        docs = await asyncio.to_thread(_parse_stored, resource, rows)
+    except Exception:
+        _discard(rows)
+        raise
+    for doc in docs:
+        doc.commit_sha = repo.commit_sha
+    resource.last_synced_hash = repo.commit_sha
+    logger.info(
+        "repository_cloned",
+        resource_id=resource.id,
+        commit=repo.commit_sha,
+        files=len(repo.files),
+        skipped=repo.skipped,
+    )
+    return docs, rows
+
+
+def _discard(rows: list[ResourceFile]) -> None:
+    for row in rows:
+        file_store.delete(row.storage_key)
+
+
+async def _swap_files(db, resource: Resource, new_rows: list[ResourceFile]) -> None:
+    """Point the resource at the newly stored files, then delete the old ones
+    (C.6). Links in older answers open the new version."""
+    old = await _stored_files(db, resource)
+    for row in old:
+        await db.delete(row)
+    db.add_all(new_rows)
+    await db.flush()
+    await asyncio.to_thread(_discard, old)
 
 
 async def _unfrozen_profiles(
@@ -380,10 +458,15 @@ async def _unfrozen_profiles(
 async def _ingest(db, resource: Resource, profile_id: int | None = None) -> list[str]:
     """Ingest into every unfrozen profile (or just `profile_id`); return
     per-profile failures."""
-    if resource.provided_via == "URL":
-        docs = await _load_url(resource)
-    else:
+    new_files: list[ResourceFile] = []
+    if resource.provided_via == "UPLOAD":
         docs = await _load_upload(db, resource)
+    elif resource.resource_type != "REPOSITORY":
+        docs = await _load_url(resource)
+    elif profile_id is not None and await _stored_files(db, resource):
+        docs = await _load_stored_clone(db, resource)  # backfill: same commit
+    else:
+        docs, new_files = await _load_clone(resource)  # registration or re-sync
     if not any(
         (d.page and d.page.units) or d.text.strip() or any(p.strip() for p in d.pages)
         for d in docs
@@ -403,6 +486,12 @@ async def _ingest(db, resource: Resource, profile_id: int | None = None) -> list
                 "resource_ingest_failed", resource_id=resource.id, profile=profile.name
             )
             failures.append(f"{profile.name}: {exc}")
+
+    if new_files:
+        if len(failures) < len(profiles):
+            await _swap_files(db, resource, new_files)
+        else:
+            _discard(new_files)  # nothing used them; keep the old files
     return failures
 
 

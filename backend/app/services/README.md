@@ -21,6 +21,7 @@ read and write models, and raise typed errors from `common/exceptions.py`
 
 | `ingestion.py` | The background ingestion job for a registered resource, and the startup sweep of interrupted jobs | `routers/rag.py`, the lifespan hook in `main.py` |
 | `historical_qa.py` | Which threads qualify for historical Q&A, and the text of each pair (E.4) | `ingestion.py` |
+| `repo_clone.py` | Shallow-clone a repository with `GITLAB_TOKEN` (sent as a header, never in the URL or arguments) and read its `.md` and `.pdf` files | `ingestion.py`, `routers/rag.py` |
 | `file_store.py` | Upload checks (`source_base`, zip cleanup and limits) and file storage under `FILES_DIR` | `routers/rag.py`, `routers/files.py`, `ingestion.py` |
 | `url_fetch.py` | Fetch a registered URL, refusing internal addresses on every redirect hop | `ingestion.py`, `routers/rag.py` |
 | `html_extract.py` | Split a syllabus or schedule page into blocks and structural units | `ingestion.py` |
