@@ -15,7 +15,31 @@ A Piazza-style course question-and-answer board. Students ask questions, course 
 - Keyword search and category filtering over the question board
 - Local accounts and campus-SSO-style login (via an OAuth2 proxy in front of this service), same pattern as this course's other projects
 
-There is currently **no AI component** — building a RAG-based auto-responder on top of this board is the assignment.
+The RAG responder retrieves course materials from ChromaDB, embeds queries with
+Infinity, and generates cited answers with Ollama. Staff manage ingestion in
+**Resources** and enable automatic answers in **AI Settings**. New courses start
+with automatic answers off. See [the RAG design](docs/design-rag.md) for the
+profile settings and evaluation procedure.
+
+## Deployed evaluation
+
+The deployment is at <http://34.172.90.165>, with `/student/`, `/staff/`,
+`/admin/`, and `/api/health`. Staff sign-in uses the application's local account;
+the VM's `ADMIN_USERNAME` and `ADMIN_PASSWORD` are runtime secrets. The `grader`
+account uses the supplied, unchanged `GRADER_PASSWORD_HASH`.
+
+**AI-Assisted Software Development (course 1)** is reserved for the controlled
+comparison in `eval/configs.json`. Its profiles are `sliding-window`,
+`type-tailored`, and `embedding-alt`. Keep automatic answers off, wait for all
+ingestion to finish, and freeze all three profiles before running the unmodified
+harness. Use a separate course for live-answer demonstrations or new ingestion;
+do not change the evaluation corpus to try the app. The full checklist is in
+[design section D.1](docs/design-rag.md#d1-frozen-ingestion-profiles-and-the-eval-course).
+
+Both `qwen2.5:1.5b` and `qwen2.5:3b` must appear in `ollama list` on the VM.
+`ollama-init` pulls the configured models; `/rag/compare` never downloads a model.
+See [the evaluation kit](eval/README.md) for the five comparison axes and
+deployment overrides.
 
 ## Prerequisites
 
