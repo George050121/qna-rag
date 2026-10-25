@@ -12,8 +12,9 @@ from .common.logging import configure_logging
 from .common.rate_limit import limiter
 from .config import settings
 from .redis_client import close_redis, get_redis
-from .routers import admin, auth, health, qa
+from .routers import admin, auth, files, health, qa, rag, rag_settings
 from .services.bootstrap import bootstrap_admin
+from .services.ingestion import mark_interrupted_jobs
 
 configure_logging()
 logger = structlog.get_logger()
@@ -24,6 +25,7 @@ async def lifespan(app: FastAPI):
     logger.info("startup", env=settings.APP_ENV)
     await get_redis()
     await bootstrap_admin()
+    await mark_interrupted_jobs()
     yield
     logger.info("shutdown")
     await close_redis()
@@ -54,3 +56,6 @@ app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(qa.router, prefix="/api")
+app.include_router(rag.router, prefix="/api")
+app.include_router(rag_settings.router, prefix="/api")
+app.include_router(files.router, prefix="/api")

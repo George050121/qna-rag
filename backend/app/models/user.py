@@ -13,6 +13,11 @@ if TYPE_CHECKING:
     from .course import UserCourseAccess
     from .qa import Post, Question
 
+# The system user AI answers are posted as (docs/design-rag.md, A.1). Found by
+# this fixed id, never by username, so an admin-created local account can't
+# be mistaken for it. bootstrap creates it on every startup.
+AI_USER_ID = "00000000-0000-4000-8000-0000000000a1"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -34,6 +39,11 @@ class User(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_login: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    @property
+    def is_system(self) -> bool:
+        """The AI system user: no sign-in, no edits through the admin API."""
+        return self.id == AI_USER_ID
 
     course_access: Mapped[list[UserCourseAccess]] = relationship(
         "UserCourseAccess", back_populates="user", cascade="all, delete-orphan"

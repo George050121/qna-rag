@@ -10,6 +10,7 @@ The routers in `../routers/` use these as `body:` parameters and as
 | `auth.py` | Login request, access/temp/refresh token responses | `routers/auth.py` |
 | `qa.py` | Categories, questions, posts, accept toggle, course picker | `routers/qa.py` |
 | `admin.py` | Courses, roster rows and CSV results, staff CSV results, local users, course-access grants | `routers/admin.py` |
+| `rag_settings.py` | Full live-answer settings replacement and response audit fields | `routers/rag_settings.py` |
 
 ## Conventions
 
@@ -30,7 +31,10 @@ The routers in `../routers/` use these as `body:` parameters and as
   - Usernames are lowercased by a `field_validator`. Passwords are limited to
     8–72 characters, because bcrypt ignores bytes after 72.
 - **`*Update` and `*Patch` models are partial.** Every field is optional, and
-  services only apply the fields that are not `None`.
+  services only apply the fields that are not `None`, except `RagSettingsUpdate`:
+  its PUT replaces all five fields, rejects blank prompts and out-of-range
+  thresholds, and requires a profile when enabling. Responses allow a null
+  profile after a profile deletion has cleared the foreign key.
 - **`LoginRequest`** accepts either `username`+`password` or `netid`, and a
   `model_validator` rejects requests that have neither. The `netid` path is
   dev-only. The router refuses it outside development.

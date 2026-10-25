@@ -25,7 +25,7 @@
 | Repository ingestion (shallow clone, `.md` line ranges, `.pdf` pages), upload fallback, historical Q&A, re-sync of registered URLs | T4 | jyu448 | 2026-10-19 |
 | Retrieval with threshold, tagged prompt, labeled AI answer posted with citation, staff acceptance | T5 | yding275 | 2026-10-19 |
 | Additional ingestion profiles: `sliding-window` and `type-tailored` chunking, alternate embedding model | T4, T6 | jyu448 | 2026-10-20 |
-| `POST /api/courses/{course_id}/rag/compare` dry-run endpoint matching the contract | T6 | jyu448 | 2026-10-21 |
+| `POST /api/courses/{course_id}/rag/compare` dry-run endpoint matching the contract | T6 | jyu448 (implementation), yding275 (review/integration) | 2026-10-24 |
 | Query-time comparison configs: alternative threshold, two hardened system prompts, second Ollama generation model | T6 | yding275 | 2026-10-22 |
 | Integration tests for ingestion, profiles and `/rag/compare` | T7 | jyu448 | 2026-10-22 |
 | Integration tests for answer posting, threshold behavior and access control | T7 | yding275 | 2026-10-22 |
@@ -36,6 +36,24 @@
 | `docs/yding275.md` written | T10 | yding275 | 2026-10-26 |
 
 ## Check-ins
+
+### Integration update, 2026-10-25
+
+- yding275 reviewed and approved jyu448's !18, !19 and !20; all three passed
+  their pipelines and were merged to main in order. After each parent merged,
+  the next stacked MR was retargeted to main and its pipeline rerun.
+- Original-source unit tests independently rerun for review: !18 89 passed,
+  !19 121 passed, !20 121 passed. The compare endpoint is jyu448's completed
+  implementation; yding275 is integrating it rather than duplicating it.
+- yding275's posting stack includes migration 003, course-scoped T4 wiring,
+  live-answer settings UI/API, and the D.1 profile freeze UI/API. Combined
+  unit/in-process flow suite: 165 passed. Posting still requires peer approval
+  and a green MR pipeline before main/production deployment.
+- VM confirmed RUNNING (e2-standard-4), public URL in DEPLOYMENT_URL.txt;
+  deployment, VM ingestion/freeze and the actual VM harness report remain
+  pending. Local harness results are not the final deployment report.
+- T4 repository URL clone and re-sync remain separate outstanding work; the
+  merged upload path covers the sample-data route required by the harness.
 
 | Date | What we will review |
 |---|---|

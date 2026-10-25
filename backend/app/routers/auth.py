@@ -54,6 +54,26 @@ def _clear_refresh_cookie(response: Response) -> None:
     response.delete_cookie(key=_REFRESH_COOKIE, path="/api/auth")
 
 
+# The access token again, for citation links to /api/files (docs/design-rag.md,
+# C.4). A link sends no Authorization header, so file reads need a cookie.
+# Path=/api/files: the browser sends it to that read-only route only, so it
+# adds no CSRF exposure to any route that changes data.
+FILE_COOKIE = "file_session"
+_FILE_COOKIE_MAX_AGE = 2 * 3600  # the access token's lifetime
+
+
+def _set_file_cookie(response: Response, access_token: str) -> None:
+    response.set_cookie(
+        key=FILE_COOKIE,
+        value=access_token,
+        httponly=True,
+        secure=not settings.is_development,
+        samesite="lax",
+        max_age=_FILE_COOKIE_MAX_AGE,
+        path="/api/files",
+    )
+
+
 # ---------------------------------------------------------------------------
 # POST /api/auth/login
 # ---------------------------------------------------------------------------
@@ -84,6 +104,7 @@ async def login(
     access_token = create_access_token(user.id, user.role)
     refresh_token = create_refresh_token(user.id)
     _set_refresh_cookie(response, refresh_token)
+    _set_file_cookie(response, access_token)
 
     logger.info("login_success", user_id=user.id, role=user.role)
     return TokenResponse(access_token=access_token)
@@ -197,6 +218,7 @@ async def exchange_temp(
     access_token = create_access_token(user.id, user.role)
     refresh_token = create_refresh_token(user.id)
     _set_refresh_cookie(response, refresh_token)
+    _set_file_cookie(response, access_token)
     logger.info("temp_token_exchanged", user_id=user.id, role=user.role)
     return TokenResponse(access_token=access_token)
 
@@ -227,6 +249,7 @@ async def refresh_token(
     new_access = create_access_token(user.id, user.role)
     new_refresh = create_refresh_token(user.id)
     _set_refresh_cookie(response, new_refresh)
+    _set_file_cookie(response, new_access)
 
     return RefreshResponse(access_token=new_access)
 
@@ -239,3 +262,4 @@ async def refresh_token(
 @router.post("/logout", status_code=204)
 async def logout(response: Response) -> None:
     _clear_refresh_cookie(response)
+    response.delete_cookie(key=FILE_COOKIE, path="/api/files")

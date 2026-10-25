@@ -11,7 +11,23 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `auth_service.py` | Password hashing, JWT creation and verification, user lookup, roster-based access sync | `routers/auth.py`, `common/dependencies.py`, `routers/admin.py`, `bootstrap.py` |
 | `roster_service.py` | Import a student roster (Canvas CSV or pre-mapped rows) into `course_rosters` | `routers/admin.py` |
 | `staff_service.py` | Import a staff CSV and grant `STAFF` access | `routers/admin.py` |
-| `bootstrap.py` | Create the first admin and keep the `grader` account in sync at startup | the lifespan hook in `main.py` |
+| `bootstrap.py` | Create the first admin, keep the `grader` account in sync and create or repair the AI system user at startup | the lifespan hook in `main.py` |
+| `embeddings.py` | Infinity client: embed texts with a profile's model and prefix, timed on its own | the RAG pipeline and ingestion |
+| `generation.py` | Ollama client: one generation at a time (process-wide lock), pulled-model check, Ollama's own timings | the RAG pipeline |
+| `prompting.py` | The tagged context and question (one tag per resource type, `<`/`>` escaped), and the refusal check | the RAG pipeline, auto-answering |
+| `pipeline.py` | `run_pipeline`: embed, retrieve, apply the threshold, prompt, generate; metrics and CPU sampling | `auto_answer.py`, `/rag/compare` |
+| `auto_answer.py` | The background task that answers a new question with the course's live settings, posts it as the AI user with its citations, and records a `rag_runs` row | `routers/qa.py` (`create_question`) |
+| `rag_sources.py` | Loads a same-course `IngestionProfile` as `ProfileRef` and returns T4's read-only `ChromaChunkReader` | `auto_answer.py` (compare uses the same reader directly) |
+
+| `ingestion.py` | The background ingestion job for a registered resource, and the startup sweep of interrupted jobs | `routers/rag.py`, the lifespan hook in `main.py` |
+| `historical_qa.py` | Which threads qualify for historical Q&A, and the text of each pair (E.4) | `ingestion.py` |
+| `file_store.py` | Upload checks (`source_base`, zip cleanup and limits) and file storage under `FILES_DIR` | `routers/rag.py`, `routers/files.py`, `ingestion.py` |
+| `url_fetch.py` | Fetch a registered URL, refusing internal addresses on every redirect hop | `ingestion.py`, `routers/rag.py` |
+| `html_extract.py` | Split a syllabus or schedule page into blocks and structural units | `ingestion.py` |
+| `chunking.py` | Cut HTML units, markdown sections (with line ranges) and PDF pages into chunks with the profile's fallback chunker | `ingestion.py` |
+| `citations.py` | Choose and check Text Fragment terms; build every citation link | `ingestion.py`, `routers/rag.py` |
+| `tokens.py` | Count tokens with the reference (MiniLM) tokenizer | `chunking.py` via `ingestion.py`, `routers/rag.py` |
+| `vector_store.py` | ChromaDB client: one collection per (course, profile); `ChromaChunkReader` is the pipeline's read-only `ChunkReader` | `ingestion.py`, `routers/rag.py`, the RAG pipeline |
 
 ## Transactions: services flush, callers commit
 
@@ -125,17 +141,52 @@ retries every 5 seconds instead of crashing, so startup simply waits for
 
 ## Where the RAG feature touches this directory
 
-- **Answering new questions:** `create_question` is the point where a new
-  question exists. The RAG pipeline (T5) runs after it: retrieve, check the
-  threshold, then post through `create_post` with `kind="ANSWER"` and the new
-  AI `author_role`. Calling `create_post` keeps the closed-thread check and
-  the normal serialization. Generation is slow on a CPU, so it should not
-  hold up the student's `POST /questions` response.
+- **Answering new questions:** the `create_question` route queues
+  `auto_answer` after its commit (design E.1). The task opens its own session,
+  commits as it goes, and posts through `create_post` with `kind="ANSWER"` and
+  `author_role="AI"`, so the closed-thread check and serialization are the
+  usual ones. It is the one service that commits, because it has no caller.
 - **Acceptance comes for free:** `set_post_accepted` works for any `ANSWER`
   post. There should be no separate path for AI answers (T5).
 - **Historical Q&A ingestion (T4)** can reuse `_question_load_options()` and
   `serialize_question_detail` to read closed or accepted threads.
-- **The AI system account** can be created in `bootstrap.py`, following the
-  `_ensure_grader` pattern.
+- **The AI system account** is created by `_ensure_ai_user` in
+  `bootstrap.py` and found by the fixed `AI_USER_ID` (design A.1).
 - **New services:** ingestion, chunking, embedding and retrieval belong here as
   new modules, following the same rule: take a session, flush, don't commit.
+  `embeddings.py`, `generation.py` and `prompting.py` touch no database at
+  all; their errors (`EmbeddingError`, `GenerationError`: 503;
+  `ModelNotAvailableError`: 422) are `QnaError`s, so a router can let them
+  propagate.
+- **One backend worker.** The generation lock in `generation.py` only works
+  within one process, so uvicorn must run without `--workers` (design D.3).
+
+
+## Ingestion (T4)
+
+The design is `docs/design-rag.md`, sections C and D.5; this is how the code
+maps onto it.
+
+- **`ingestion.run_ingestion` is the one service that commits.** It runs as a
+  background job after the request has finished, so there is no caller left
+  to commit. It opens its own session (`AsyncSessionLocal`) and commits each
+  `sync_status` change (`RUNNING`, then `DONE` or `FAILED`) so staff can poll
+  them.
+- **One job at a time**, behind a lock in `ingestion.py` that is separate from
+  the generation lock. Parsing, chunking, fragment checks and every ChromaDB
+  call run in a worker thread (`asyncio.to_thread`); the chromadb client is
+  synchronous.
+- **The pipeline of one page:** `url_fetch.fetch` → `html_extract.parse_page`
+  (blocks and units) → `chunking.chunk_page` (spans of blocks) →
+  `citations.choose_fragment` per chunk → `embeddings.embed` → a
+  `vector_store.CollectionWriter` per unfrozen profile.
+- **Writing a resource's chunks** records its old chunk ids, adds the new
+  chunks under random ids, then deletes the recorded ids (C.6). A chunk whose
+  `content_hash` is unchanged reuses its stored vector instead of calling
+  Infinity.
+- **Every link comes from `citations.citation_url`**, built from a chunk's
+  metadata alone, so answering never needs a MySQL lookup (D.6).
+- **Tests:** `tests/unit/test_citations.py` reproduces the C.5 table against
+  `eval/sample_data/web/syllabus.html`; `test_chunking.py` and
+  `test_url_fetch.py` cover units, windows and the URL guard. They need no
+  running services.

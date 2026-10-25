@@ -8,21 +8,19 @@ default.
 
 | File | Exports | Variants |
 |---|---|---|
-| `button.tsx` | `Button` | `variant`: `default` (indigo), `outline`, `ghost`, `destructive`; `size`: `sm`, `md`, `lg`. Disabled buttons fade and ignore clicks. |
-| `badge.tsx` | `Badge` | `default` (indigo), `success` (emerald), `warning` (amber), `outline`. Used for OPEN/CLOSED status, categories and author role. |
+| `button.tsx` | `Button` | `variant`: `default` (accent), `outline`, `ghost`, `destructive`; `size`: `sm`, `md`, `lg`. Disabled buttons fade and ignore clicks. |
+| `badge.tsx` | `Badge` | `default` (accent), `success`, `warning`, `ai`, `outline`. Small uppercase labels. Used for OPEN/CLOSED status, categories and author role; `ai` (violet, with a sparkle icon) marks AI-generated posts. |
 | `card.tsx` | `Card`, `CardHeader`, `CardContent` | No variants; header and content only add padding. |
-| `input.tsx` | `Input` | Text input with the shared dark styling. |
+| `input.tsx` | `Input` | Text input; border uses `line` so it meets 3:1 against the surface. |
 | `textarea.tsx` | `Textarea` | Multi-line version of `Input`. |
 
 ## Notes
 
-- **Colors are hardcoded for a dark theme.** Classes like `bg-slate-800`,
-  `border-slate-700`, `text-slate-200` and `bg-indigo-600` are written
-  directly into each component. There are no semantic tokens (such as
-  `bg-surface` or `text-muted`), so a light theme isn't possible without
-  editing every file. Pages also use raw palette classes inline, not only
-  these components. T8 (semantic color tokens and a light/dark toggle) has to
-  change both.
+- **Colors come from semantic tokens only.** Components use utilities such
+  as `bg-surface`, `text-muted`, `border-line` and `bg-accent`, defined as
+  CSS variables in `src/index.css` (one block per theme) and mapped in
+  `tailwind.config.ts`. Don't add raw palette classes (`bg-slate-800`,
+  `text-indigo-300`); add or change a token instead.
 - **Copies exist in the other apps.** `frontend/staff/src/components/ui/` and
   `frontend/admin/src/components/ui/` are byte-for-byte identical to this
   directory. Nothing is shared between apps, so a change here has to be

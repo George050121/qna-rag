@@ -71,6 +71,15 @@ class PostCreate(BaseModel):
     body: str = Field(..., min_length=1, max_length=10000)
 
 
+class CitationResponse(BaseModel):
+    """A source an AI answer was grounded in (docs/design-rag.md, A.2)."""
+
+    resource_type: str
+    label: str
+    url: str
+    similarity: float
+
+
 class PostResponse(BaseModel):
     id: int
     question_id: int
@@ -81,6 +90,7 @@ class PostResponse(BaseModel):
     is_accepted: bool
     accepted_by: AuthorSummary | None
     accepted_at: datetime | None
+    citations: list[CitationResponse]  # empty except on AI posts
     created_at: datetime
 
 

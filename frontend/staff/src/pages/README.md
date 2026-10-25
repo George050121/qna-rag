@@ -13,6 +13,8 @@ exists only here.
 | `AskQuestionPage.tsx` | `/questions/new` | Same form; when the course has no categories, it says to add one from the Categories page |
 | `QuestionDetailPage.tsx` | `/questions/:questionId` | Adds the close/reopen and verify controls; replies default to **Answer** |
 | `CategoriesPage.tsx` | `/categories` | Staff only: list, create and delete categories |
+| `ResourcesPage.tsx` | `/resources` | Staff only: ingestion profiles, URL and upload ingestion, and chunk citation links |
+| `AiSettingsPage.tsx` | `/ai-settings` | Staff only: enable answers, select a course profile, generation model, threshold and system prompt |
 
 For the shared pages, see
 [`frontend/student/src/pages/README.md`](../../../student/src/pages/README.md).
@@ -32,10 +34,20 @@ For the shared pages, see
 - The reply form starts on **Answer** (in the student app it starts on
   Follow-up), because staff replies are usually answers.
 
-**Relevance to the RAG work:** an AI-generated answer would be an `ANSWER`
-post, so this page's "Mark verified" button is already how staff would accept
-it. The post card would need a label to tell staff that an answer is
-AI-generated, and would need to show its citations.
+AI answers are labeled with a violet sparkle and show citations with match
+scores. "Mark verified" accepts an AI answer just like a human answer; only
+then is it eligible for historical Q&A ingestion.
+
+## `AiSettingsPage.tsx`
+
+Loads saved settings and the course's profiles together. Model availability
+loads separately, so an unavailable Ollama does not block disabling answers.
+The form starts disabled for a new course and requires a selected profile to
+enable it. Changes are saved explicitly; the form shows unsaved changes,
+save errors and the last save time, with a discard action. Switching courses
+remounts the form to prevent late requests or drafts crossing course boundaries.
+The prompt is collapsed initially, while the threshold's effect is explained
+beside the input. The existing theme tokens style both light and dark mode.
 
 ## `CategoriesPage.tsx`
 

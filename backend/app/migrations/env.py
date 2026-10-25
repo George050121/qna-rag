@@ -10,10 +10,16 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.models import (  # noqa: F401
     Category,
     Course,
+    CourseRagSettings,
     CourseRoster,
+    IngestionProfile,
     Post,
+    PostCitation,
     Question,
     QuestionCategory,
+    RagRun,
+    Resource,
+    ResourceFile,
     User,
     UserCourseAccess,
 )

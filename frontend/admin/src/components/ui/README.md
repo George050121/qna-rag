@@ -14,6 +14,6 @@ In the admin pages, `Button size="sm" variant="outline"` is used for row
 actions (edit, Roster, revoke). On the roster list, `variant="default"` versus
 `outline` shows whether an entry is Inactive or Active.
 
-The same caveats apply here: the colors are hardcoded dark-theme Tailwind
-classes (relevant to T8), and any change has to be copied to the other two
-apps.
+The same notes apply here: colors come only from the semantic tokens in
+`src/index.css` / `tailwind.config.ts`, and any change has to be copied to the
+other two apps.

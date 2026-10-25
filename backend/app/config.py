@@ -35,6 +35,48 @@ class Settings(BaseSettings):
     # staff can sign in to your deployment without you sharing a password.
     GRADER_PASSWORD_HASH: str = ""
 
+    # RAG services, reached by Compose service name (docs/design-rag.md, B.4).
+    OLLAMA_URL: str = "http://ollama:11434"
+    CHROMA_URL: str = "http://chromadb:8000"
+    # Embedding model id -> the Infinity container serving it (B.2). Set as
+    # JSON in the environment to override.
+    INFINITY_ENDPOINTS: dict[str, str] = {
+        "sentence-transformers/all-MiniLM-L6-v2": "http://infinity-minilm:7997",
+        "Alibaba-NLP/gte-Qwen2-1.5B-instruct": "http://infinity-gte:7997",
+    }
+
+    # Uploaded originals and cloned repositories (backend_files volume, C.2)
+    FILES_DIR: str = "/data/files"
+
+    # Retrieval and generation (D.8). Identical on every call, so none of
+    # them becomes an extra comparison axis.
+    RAG_TOP_K: int = 5
+    # Auto-answer tasks waiting at once before new ones are skipped (E.1)
+    RAG_MAX_PENDING_ANSWERS: int = 20
+    OLLAMA_NUM_CTX: int = 4096
+    OLLAMA_NUM_PREDICT: int = 384
+    OLLAMA_TEMPERATURE: float = 0.0
+    OLLAMA_SEED: int = 42
+    # Must leave room under the harness's 180 s per-call timeout for a wait
+    # behind another generation (D.6).
+    OLLAMA_TIMEOUT_SECONDS: float = 150.0
+    EMBEDDING_TIMEOUT_SECONDS: float = 60.0
+
+    # Defaults for a course's live auto-answer settings (D.7); keep these
+    # equal to the baseline in eval/configs.json.
+    RAG_DEFAULT_THRESHOLD: float = 0.45
+    RAG_DEFAULT_MODEL: str = "qwen2.5:1.5b"
+    RAG_DEFAULT_SYSTEM_PROMPT: str = (
+        "Only use the information provided in the tagged context to answer "
+        "questions. If the context does not contain enough information to "
+        "answer, say so rather than guessing."
+    )
+
+    # Lets ingestion fetch pages from private addresses (e.g. a page served
+    # from your laptop at host.docker.internal). Honored only in development;
+    # production always refuses them (docs/design-rag.md, C.4).
+    FETCH_ALLOW_PRIVATE_HOSTS: bool = False
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]
