@@ -25,6 +25,10 @@ class Settings(BaseSettings):
         "http://localhost:8080,http://localhost:8000,http://localhost:5173"
     )
     FRONTEND_URL: str = "http://localhost:8080"
+    # HTTPS is the production default. The course's HTTP-only VM needs an
+    # explicit opt-out for read-only file citations; never changes refresh
+    # cookies or enables development login in production.
+    FILE_COOKIE_SECURE: bool = True
 
     # Bootstrap — set once to create the first admin; ignored once an admin exists
     ADMIN_USERNAME: str = ""
@@ -76,6 +80,14 @@ class Settings(BaseSettings):
     # from your laptop at host.docker.internal). Honored only in development;
     # production always refuses them (docs/design-rag.md, C.4).
     FETCH_ALLOW_PRIVATE_HOSTS: bool = False
+
+    # GitLab access token for cloning course repositories (T4). A runtime
+    # secret: set it in .env (the VM's .env in production), never in code or
+    # GitLab CI/CD variables. Needs read_repository on each course repo.
+    GITLAB_TOKEN: str = ""
+    # The only origin GITLAB_TOKEN is ever sent to. A repository URL on any
+    # other host is cloned without credentials.
+    GITLAB_URL: str = "https://git.doit.wisc.edu"
 
     @property
     def cors_origins_list(self) -> list[str]:
