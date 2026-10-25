@@ -101,10 +101,11 @@ class ProfileResponse(BaseModel):
 
 
 class UrlResourceCreate(BaseModel):
-    """A syllabus or schedule page registered by URL (T4's primary path)."""
+    """A page or a repository registered by URL (T4's primary path). A
+    repository URL is shallow-cloned with GITLAB_TOKEN."""
 
     model_config = ConfigDict(extra="forbid")
-    resource_type: Literal["SYLLABUS", "SCHEDULE"]
+    resource_type: Literal["SYLLABUS", "SCHEDULE", "REPOSITORY"]
     title: str = Field(..., min_length=1, max_length=255)
     url: str = Field(..., min_length=1, max_length=1024)
 

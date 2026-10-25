@@ -81,6 +81,14 @@ class Settings(BaseSettings):
     # production always refuses them (docs/design-rag.md, C.4).
     FETCH_ALLOW_PRIVATE_HOSTS: bool = False
 
+    # GitLab access token for cloning course repositories (T4). A runtime
+    # secret: set it in .env (the VM's .env in production), never in code or
+    # GitLab CI/CD variables. Needs read_repository on each course repo.
+    GITLAB_TOKEN: str = ""
+    # The only origin GITLAB_TOKEN is ever sent to. A repository URL on any
+    # other host is cloned without credentials.
+    GITLAB_URL: str = "https://git.doit.wisc.edu"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",")]

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, Eye, Link2, Plus, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, RefreshCw, ExternalLink, Eye, Link2, Plus, Upload } from 'lucide-react';
 import { api } from '../lib/api';
 import { useCourse } from '../lib/CourseContext';
 import type {
@@ -366,7 +366,6 @@ function AddResourceCard({ courseId, onAdded }: { courseId: number; onAdded: () 
       onClick={() => {
         setMode(value);
         setError('');
-        if (value === 'url' && type === 'REPOSITORY') setType('SYLLABUS');
       }}
       className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md ${
         mode === value ? 'bg-accent/15 text-accent' : 'text-secondary hover:text-primary'
@@ -400,7 +399,9 @@ function AddResourceCard({ courseId, onAdded }: { courseId: number; onAdded: () 
           >
             <option value="SYLLABUS">Syllabus page</option>
             <option value="SCHEDULE">Schedule page</option>
-            {mode === 'upload' && <option value="REPOSITORY">Repository (.zip, .md or .pdf)</option>}
+            <option value="REPOSITORY">
+              {mode === 'upload' ? 'Repository (.zip, .md or .pdf)' : 'Repository (GitLab URL, cloned with GITLAB_TOKEN)'}
+            </option>
           </select>
         </label>
         <label className="block text-sm text-secondary">
@@ -411,8 +412,14 @@ function AddResourceCard({ courseId, onAdded }: { courseId: number; onAdded: () 
         {mode === 'url' ? (
           <form onSubmit={submitUrl} className="space-y-3">
             <label className="block text-sm text-secondary">
-              Page URL
-              <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} required placeholder="https://…" />
+              {type === 'REPOSITORY' ? 'Repository URL' : 'Page URL'}
+              <Input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                required
+                placeholder={type === 'REPOSITORY' ? 'https://git.doit.wisc.edu/group/project' : 'https://…'}
+              />
             </label>
             {error && <p className="text-danger text-sm">{error}</p>}
             <Button type="submit" disabled={busy || !title}>
@@ -597,6 +604,25 @@ export default function ResourcesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId]);
 
+  // Re-sync (docs/design-rag.md, C.6): fetch or clone again, replace the chunks
+  // in every unfrozen profile. The confirmation is C.6's wording.
+  async function resync(r: CourseResource) {
+    if (!courseId) return;
+    const what = r.resource_type === 'REPOSITORY' ? 'cloned again' : 'fetched again';
+    const ok = window.confirm(
+      `Re-sync "${r.title}"?\n\n` +
+        `The source is ${what}. When that finishes, new questions are answered from the updated content; until then they use the current version.\n\n` +
+        'Frozen profiles are skipped. Existing AI answers don\'t change: links in older answers open the updated version, and their highlights may be off.',
+    );
+    if (!ok) return;
+    try {
+      await api.post(`/courses/${courseId}/rag/resources/${r.id}/resync`);
+      await load();
+    } catch (err) {
+      setLoadError(errorText(err, 'Failed to start the re-sync'));
+    }
+  }
+
   // Ingestion runs in the background; poll while anything is still going.
   const pending = resources.some((r) => r.sync_status === 'QUEUED' || r.sync_status === 'RUNNING');
   useEffect(() => {
@@ -630,13 +656,22 @@ export default function ResourcesPage() {
                 <p className="text-xs text-muted font-mono break-all">{r.source_base}</p>
                 {r.sync_error && <p className="text-danger text-sm mt-1">{r.sync_error}</p>}
               </div>
-              {r.sync_status === 'DONE' && (
-                <Button variant="ghost" size="sm" onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
-                  <span className="flex items-center gap-1">
-                    {expanded === r.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Chunks
-                  </span>
-                </Button>
-              )}
+              <div className="flex shrink-0 gap-1">
+                {r.provided_via === 'URL' && (r.sync_status === 'DONE' || r.sync_status === 'FAILED') && (
+                  <Button variant="ghost" size="sm" onClick={() => void resync(r)}>
+                    <span className="flex items-center gap-1">
+                      <RefreshCw size={14} /> Re-sync
+                    </span>
+                  </Button>
+                )}
+                {r.sync_status === 'DONE' && (
+                  <Button variant="ghost" size="sm" onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
+                    <span className="flex items-center gap-1">
+                      {expanded === r.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Chunks
+                    </span>
+                  </Button>
+                )}
+              </div>
             </div>
             {expanded === r.id && <ChunkList courseId={courseId} resourceId={r.id} profiles={profiles} />}
           </Card>

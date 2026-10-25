@@ -782,7 +782,7 @@ Every resource has a `source_base`: the canonical location of the document (or, 
 | Resource | `source_base` | Who sets it |
 |---|---|---|
 | Fetched page | The URL, without a fragment | The system; staff can't edit it |
-| Cloned repository | The repository's path on GitLab, e.g. `cs639/p2-buzzer` | The system |
+| Cloned repository | The repository's host and path, e.g. `git.doit.wisc.edu/cs639/p2-buzzer` (the host is kept so re-sync can clone it again) | The system |
 | Uploaded single file | The path the file stands for, e.g. `eval/sample_data/web/syllabus.html` | Staff, at upload time; prefilled with the file's name |
 | Uploaded zip | The folder the zip stands for, e.g. `eval/sample_data/repo` | Staff, at upload time; prefilled with the zip's name without `.zip` |
 
@@ -2009,11 +2009,11 @@ The dates and owners come from `docs/schedule.md`. Each step ends with how to co
 5. **Confirm:** register both pages by URL; the request returns 202 and `sync_status` reaches `done`. ChromaDB has their chunks, with `section_path` values like `Graded Component Details > Projects > Late Policy — Slip Days` and `Week 1 > Thu: Lecture 1 — …`. A stored fragment opened in Chrome highlights its chunk.
 
 **By Oct 19, jyu448 (T4): repositories, the upload fallback, historical Q&A and re-sync**
-1. Shallow clone with `GITLAB_TOKEN` (C.4); markdown sections with line ranges; PDF pages (C.3, D.5).
+1. ~~Shallow clone with `GITLAB_TOKEN` (C.4); markdown sections with line ranges; PDF pages (C.3, D.5).~~ Done 2026-10-25: `services/repo_clone.py` runs `git clone --depth 1` with redirects refused; the token goes to git as an `Authorization` header through `GIT_CONFIG_*` environment variables, so it is never in the URL, the arguments or a log. It is sent **only to the trusted GitLab origin** (`GITLAB_URL`, default `https://git.doit.wisc.edu`), under a URL-scoped key (`http.<origin>/.extraHeader`); a repository on any other host is cloned without credentials. (Fixed after yding275's review of !24: the first version set the header globally, which would have sent the token to whatever public host a URL named. A test with two local servers checks the headers git actually sends.) Only `.md` and `.pdf` files are kept, under the zip limits, and every chunk records the commit SHA. A backfill reads the stored files instead of re-cloning, so every profile holds the same commit.
 2. ~~Upload with `source_base`, the zip cleanup and limits, and the path preview (C.4).~~ Done 2026-10-22 (backend; the staff page is still to build).
 3. ~~The file endpoint, the `file_session` cookie and the markdown line viewer (C.4).~~ Done 2026-10-22. Uploading `eval/sample_data/` (both pages, and the repository as one zip) put all six `expected_source` paths into the links; a member opens each kind of file, a non-member gets 404, no cookie gets the 401 page.
 4. ~~Historical Q&A pairs using E.4's rules, with the truncation warning (C.7).~~ Done 2026-10-22: `services/historical_qa.py`; accept, unaccept, close and reopen re-index the thread; a new profile is backfilled with every resource and thread (D.5), and `POST …/rag/profiles/{id}/backfill` does it on request. Every input is cut to the profile model's limit with its own tokenizer before embedding (C.7). On the seeded course, q12 and q13 retrieve their threads first (similarity 0.51 and 0.84 with MiniLM) and q14 matches nothing above 0.19.
-5. Re-sync (C.6), moved here from Oct 17: record the old ids, write the new chunks, delete the old ids; 409 for a frozen profile or a sync already queued or running.
+5. ~~Re-sync (C.6), moved here from Oct 17: record the old ids, write the new chunks, delete the old ids; 409 for a frozen profile or a sync already queued or running.~~ Done 2026-10-25: `POST …/resources/{id}/resync` for pages and repositories registered by URL (an upload is updated by uploading again, 409). A re-cloned repository's new files replace the old ones only if at least one profile took the new chunks; otherwise they are discarded.
 6. **Confirm:**
    - Upload all of `eval/sample_data/`; every `expected_source` path appears in its files' links.
    - A student account opens each kind of link; a non-member gets 404.
