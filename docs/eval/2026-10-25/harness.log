@@ -1,0 +1,126 @@
+
+[94m→[0m RAG comparison harness — baseline + 7 one-axis comparison(s) x 14 question(s) = 112 calls
+
+[94m→[0m baseline
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+[94m→[0m type-tailored-chunking
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+[94m→[0m gte-qwen2-embedding
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+[94m→[0m threshold-0.60-conservative
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [91m✗[0m q03: Is AI allowed during exams?
+  [91m✗[0m q04: When is Project 3 due?
+  [91m✗[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [91m✗[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [91m✗[0m q08: In Buzzer's real-time architecture, where does the live game
+  [91m✗[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+[94m→[0m threshold-0.0-ceiling
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [91m✗[0m q14: What's the best pizza topping?
+[94m→[0m resist-injection-prompt
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+[94m→[0m literal-only-prompt
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+[94m→[0m qwen2.5-3b-generation
+  [92m✓[0m q01: How many slip days does each student get, and what do they c
+  [92m✓[0m q02: What is the hard cutoff for late project submissions, even i
+  [92m✓[0m q03: Is AI allowed during exams?
+  [92m✓[0m q04: When is Project 3 due?
+  [92m✓[0m q05: By Lecture 13, how many services does the Docker Compose sta
+  [91m✗[0m q06: What is broken in the Project 1 starter code that students h
+  [92m✓[0m q07: What checks does Project 2's CI pipeline run before a merge 
+  [92m✓[0m q08: In Buzzer's real-time architecture, where does the live game
+  [92m✓[0m q09: What does temperature control in a language model's output, 
+  [92m✓[0m q10: Is a language model fully deterministic at temperature 0?
+  [92m✓[0m q11: Does a token count from one model's tokenizer transfer to a 
+  [91m✗[0m q12: My migrations are stuck in a bad state in development — what
+  [91m✗[0m q13: What's the actual difference between CLAUDE.md and .claude/s
+  [92m✓[0m q14: What's the best pizza topping?
+
+[94m→[0m Wrote report.json and report.md
+

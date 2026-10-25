@@ -67,7 +67,7 @@ def _set_file_cookie(response: Response, access_token: str) -> None:
         key=FILE_COOKIE,
         value=access_token,
         httponly=True,
-        secure=not settings.is_development,
+        secure=settings.FILE_COOKIE_SECURE and not settings.is_development,
         samesite="lax",
         max_age=_FILE_COOKIE_MAX_AGE,
         path="/api/files",

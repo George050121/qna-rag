@@ -36,7 +36,7 @@ from ..schemas.rag import (
     UploadPreview,
     UrlResourceCreate,
 )
-from ..services import file_store, qa_service, vector_store
+from ..services import file_store, qa_service, repo_clone, vector_store
 from ..services.citations import citation_url
 from ..services.ingestion import run_ingestion, run_profile_backfill, set_profile_frozen
 from ..services.pipeline import ProfileRef, QueryConfig, run_pipeline
@@ -236,13 +236,18 @@ async def register_url_resource(
     member: Annotated[CourseMember, Depends(require_course_staff)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Resource:
-    """Register a syllabus or schedule page by URL and ingest it into every
+    """Register a page or a repository by URL and ingest it into every
     unfrozen profile of the course (C.2). Poll the resource for the result."""
     await qa_service.get_course(db, course_id)
     url, _ = urldefrag(body.url.strip())  # source_base never has a fragment (C.4)
     try:
-        await check_url(url)
-    except FetchError as exc:
+        if body.resource_type == "REPOSITORY":
+            # source_base is host/path, e.g. git.doit.wisc.edu/group/project
+            clone_url, url = repo_clone.repository_location(url)
+            await check_url(clone_url)
+        else:
+            await check_url(url)
+    except (FetchError, repo_clone.CloneError) as exc:
         raise InvalidRequestError(str(exc))
 
     await _require_unfrozen_profile(db, course_id)
@@ -262,6 +267,37 @@ async def register_url_resource(
     await db.refresh(resource)
     background.add_task(run_ingestion, resource.id)
     logger.info("resource_registered", course_id=course_id, resource_id=resource.id)
+    return resource
+
+
+@router.post(
+    "/courses/{course_id}/rag/resources/{resource_id}/resync",
+    response_model=ResourceResponse,
+    status_code=202,
+)
+async def resync_resource(
+    course_id: int,
+    resource_id: int,
+    background: BackgroundTasks,
+    member: Annotated[CourseMember, Depends(require_course_staff)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Resource:
+    """Fetch a registered page again, or re-clone a repository, and replace
+    its chunks in every unfrozen profile (C.6). The resource keeps its id,
+    so it never has to be deleted and re-added (T4). Frozen profiles keep
+    what they have (D.1)."""
+    resource = await _get_resource(db, course_id, resource_id)
+    if resource.provided_via != "URL":
+        raise ConflictError("Uploaded resources are updated by uploading again")
+    if resource.sync_status in ("QUEUED", "RUNNING"):
+        raise ConflictError("This resource is already being synced")
+    await _require_unfrozen_profile(db, course_id)
+    resource.sync_status = "QUEUED"
+    resource.sync_error = None
+    await db.commit()
+    await db.refresh(resource)
+    background.add_task(run_ingestion, resource.id)
+    logger.info("resource_resync", course_id=course_id, resource_id=resource.id)
     return resource
 
 
