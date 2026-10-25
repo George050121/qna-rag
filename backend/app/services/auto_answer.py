@@ -187,7 +187,9 @@ async def answer_question(db: AsyncSession, course_id: int, question_id: int) ->
         and rag_settings.enabled
         and rag_settings.live_profile_id is not None
     ):
-        profile = await rag_sources.load_profile(db, rag_settings.live_profile_id)
+        profile = await rag_sources.load_profile(
+            db, course_id, rag_settings.live_profile_id
+        )
     if rag_settings is None or profile is None:
         await _finish(db, run, "skipped_disabled")
         return

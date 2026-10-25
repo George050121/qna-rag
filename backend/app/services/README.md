@@ -17,7 +17,7 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `prompting.py` | The tagged context and question (one tag per resource type, `<`/`>` escaped), and the refusal check | the RAG pipeline, auto-answering |
 | `pipeline.py` | `run_pipeline`: embed, retrieve, apply the threshold, prompt, generate; metrics and CPU sampling | `auto_answer.py`, `/rag/compare` |
 | `auto_answer.py` | The background task that answers a new question with the course's live settings, posts it as the AI user with its citations, and records a `rag_runs` row | `routers/qa.py` (`create_question`) |
-| `rag_sources.py` | Loads the ingestion profile and the chunk reader for the pipeline: the one place T4's code plugs in | `auto_answer.py`, `/rag/compare` |
+| `rag_sources.py` | Loads a same-course `IngestionProfile` as `ProfileRef` and returns T4's read-only `ChromaChunkReader` | `auto_answer.py` (compare uses the same reader directly) |
 
 | `ingestion.py` | The background ingestion job for a registered resource, and the startup sweep of interrupted jobs | `routers/rag.py`, the lifespan hook in `main.py` |
 | `historical_qa.py` | Which threads qualify for historical Q&A, and the text of each pair (E.4) | `ingestion.py` |

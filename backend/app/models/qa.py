@@ -170,8 +170,7 @@ class PostCitation(Base):
     thread (`cited_question_id`) instead.
 
     `resource_id` and `profile_id` point at T4's `resources` and
-    `ingestion_profiles`; the foreign keys are in migration 003, and the
-    ORM-level ForeignKey is added once those models are in this package.
+    `ingestion_profiles`, matching migration 003.
     """
 
     __tablename__ = "post_citations"
@@ -182,9 +181,13 @@ class PostCitation(Base):
     )
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    resource_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    resource_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resources.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     cited_question_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    profile_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("ingestion_profiles.id", ondelete="CASCADE"), nullable=False
+    )
     label: Mapped[str] = mapped_column(String(500), nullable=False)
     url: Mapped[str] = mapped_column(Text, nullable=False)
     similarity: Mapped[float] = mapped_column(Float, nullable=False)

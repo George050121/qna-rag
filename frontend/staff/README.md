@@ -2,7 +2,8 @@
 
 The Staff app is the course staff's view of the question board. It does
 everything the Student app does, and staff can also close and reopen threads,
-mark answers as verified and manage categories. It uses the same stack as
+mark answers as verified, manage categories and resources, and configure
+automatic AI answers per course. It uses the same stack as
 `frontend/student/`: React 18, TypeScript, Vite, Tailwind CSS and React
 Router.
 
@@ -28,7 +29,7 @@ staff/
 ├── index.html, vite.config.ts, tailwind.config.ts   same as student except port 5174, base /staff/, page title
 └── src/
     ├── main.tsx, index.css      identical to student
-    ├── App.tsx                  routes + header with Questions / Categories nav
+    ├── App.tsx                  routes + Questions / Categories / Resources / AI Settings nav
     ├── components/ui/           identical copy of the student primitives  → see its README
     ├── lib/                     identical except X-App-Surface: staff     → see its README
     └── pages/                   student pages + staff controls + CategoriesPage → see its README
@@ -46,6 +47,8 @@ staff/
       /questions/new           → AskQuestionPage
       /questions/:questionId   → QuestionDetailPage   (with staff controls)
       /categories              → CategoriesPage       (staff only)
+      /resources               → ResourcesPage        (staff only)
+      /ai-settings             → AiSettingsPage       (staff only)
   *                         → /questions
 ```
 

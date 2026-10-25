@@ -100,6 +100,17 @@ default) before the roster or staff service parses them.
 | `POST /courses/{id}/rag/resources/upload` | The same fields plus `title`. Stores the files under `FILES_DIR`, returns **202** and queues ingestion. A `.html` page for a syllabus or schedule; a `.md`, `.pdf` or `.zip` for a repository. |
 | `GET /courses/{id}/rag/profiles/{pid}/resources/{rid}/chunks` | The resource's chunks in one profile, each with its `citation_url`, for checking fragments |
 
+## `rag_settings.py`: live automatic answers
+
+All three endpoints require course staff (or global admin); the student app
+surface remains forbidden even for a staff account.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /courses/{id}/rag/settings` | Saved settings, or disabled `RAG_DEFAULT_*` values without creating a row. Does not depend on Ollama. |
+| `PUT /courses/{id}/rag/settings` | Full replacement: `enabled`, `live_profile_id`, `similarity_threshold`, `system_prompt`, `generation_model`. Requires a same-course profile when enabling; model availability is checked when enabling or changing the model. Turning off an unchanged model works offline. Commits and returns the settings with audit fields. |
+| `GET /courses/{id}/rag/generation-models` | Sorted names from Ollama's pulled models; 503 if unavailable. |
+
 ## `files.py`: citation links to stored files
 
 `GET /files/{course_id}/{resource_id}/{path}`, where `path` is the resource's

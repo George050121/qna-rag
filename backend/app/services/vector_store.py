@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 import chromadb
 from chromadb.api import ClientAPI
+from chromadb.errors import NotFoundError
 
 from ..config import settings
 from .citations import citation_url
@@ -41,7 +42,7 @@ def resource_chunks(name: str, resource_id: int) -> list[dict]:
     """A resource's chunks in one collection, in order, for the staff view."""
     try:
         collection = client().get_collection(name, embedding_function=None)
-    except Exception:  # not created yet: nothing ingested into this profile
+    except NotFoundError:  # not created yet: nothing ingested into this profile
         return []
     got = collection.get(
         where={"resource_id": resource_id}, include=["metadatas", "documents"]
@@ -106,7 +107,7 @@ class ChromaChunkReader:
             collection = client().get_collection(
                 collection_name(course_id, profile_id), embedding_function=None
             )
-        except Exception:  # nothing ingested into this profile yet
+        except NotFoundError:  # nothing ingested into this profile yet
             return []
         got = collection.query(
             query_embeddings=[vector],

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
 
+
 class CourseRagSettings(Base):
     """
     A course's live auto-answer settings (docs/design-rag.md, D.7). No row, or
@@ -31,7 +32,9 @@ class CourseRagSettings(Base):
         ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True
     )
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    live_profile_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    live_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ingestion_profiles.id", ondelete="SET NULL"), nullable=True
+    )
     similarity_threshold: Mapped[float] = mapped_column(Float, nullable=False)
     system_prompt: Mapped[str] = mapped_column(Text, nullable=False)
     generation_model: Mapped[str] = mapped_column(String(100), nullable=False)
