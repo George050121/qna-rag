@@ -12,6 +12,8 @@ actual work to `app/services/`.
 | `auth.py` | `/api/auth` | Anyone. Login, token exchange, refresh and logout. |
 | `qa.py` | `/api` | Logged-in course members. Some actions are staff only. |
 | `admin.py` | `/api/admin` | Global `ADMIN` only, on every route. |
+| `rag.py` | `/api` | Course staff (and global admins), on every route. Ingestion profiles and course resources. |
+| `files.py` | `/api/files` | Course members, by the `file_session` cookie only. Serves stored files for citation links. |
 
 ## How permissions are applied
 
@@ -67,7 +69,9 @@ reach the course picker.
 | `POST /courses/{id}/questions/{qid}/reopen` | staff | |
 
 Every write that changes a thread returns the full updated `QuestionDetail`,
-so the frontend can redraw the thread from the response.
+so the frontend can redraw the thread from the response. Accept, close and
+reopen also queue `ingestion.run_thread_reindex` after their commit, so the
+thread's historical Q&A entry follows it (docs/design-rag.md, E.4).
 
 ## `admin.py`: courses, rosters, staff and users
 
@@ -82,12 +86,39 @@ so the frontend can redraw the thread from the response.
 CSV uploads go through `read_upload_capped` in `common/uploads.py` (2 MB
 default) before the roster or staff service parses them.
 
+## `rag.py`: ingestion profiles and resources
+
+| Endpoint | Notes |
+|---|---|
+| `GET`, `POST /courses/{id}/rag/profiles` | `POST` validates the model against `INFINITY_ENDPOINTS` and every chunk `size` against `max_embed_tokens` (422); 409 on a duplicate name. There's no edit endpoint (D.5). |
+| `POST /courses/{id}/rag/compare` | The T6 dry run (D.6). Body: `question`, `ingestion_profile` (a name), `similarity_threshold`, `system_prompt`, `generation_model`; unknown fields are 422. 404 for an unknown profile; 422 `MODEL_NOT_AVAILABLE` for a model Ollama hasn't pulled, never a fallback; 503 if Infinity or Ollama is down. Returns `matched`, `retrieved_chunks` (at or above the threshold), `answer` (null when nothing matched) and `metrics` (never null). Writes nothing; logs one `rag_compare` line with the unfiltered top k. |
+| `POST /courses/{id}/rag/profiles/{pid}/backfill` | **202**. Re-ingests every resource and the historical Q&A into one profile; 409 if it's frozen. Creating a profile does this automatically. |
+| `GET /courses/{id}/rag/resources` | Every resource with its `sync_status` |
+| `POST /courses/{id}/rag/resources` | Registers a syllabus or schedule page by URL and returns **202**. The URL is checked first (422 for a non-public host); 409 if the course has no unfrozen profile. It commits, then queues `services.ingestion.run_ingestion`. |
+| `GET /courses/{id}/rag/resources/{rid}` | Poll this until `sync_status` is `DONE` or `FAILED` |
+| `POST /courses/{id}/rag/resources/upload/preview` | Multipart: `file`, `resource_type`, `source_base`, optional `keep_top_folder`. Stores nothing; returns every file's link path and what was skipped (C.4). |
+| `POST /courses/{id}/rag/resources/upload` | The same fields plus `title`. Stores the files under `FILES_DIR`, returns **202** and queues ingestion. A `.html` page for a syllabus or schedule; a `.md`, `.pdf` or `.zip` for a repository. |
+| `GET /courses/{id}/rag/profiles/{pid}/resources/{rid}/chunks` | The resource's chunks in one profile, each with its `citation_url`, for checking fragments |
+
+## `files.py`: citation links to stored files
+
+`GET /files/{course_id}/{resource_id}/{path}`, where `path` is the resource's
+`source_base`, plus `/rel_path` inside a repository. The path is compared as a
+string with the stored `resource_files` rows, never used on the filesystem.
+Authentication is the `file_session` cookie that `auth.py` sets at login,
+temp-token exchange and refresh (`Path=/api/files`), read by
+`file_session_user` in `common/dependencies.py`. No cookie gives a 401 "sign in
+again" page; no access to the course gives 404. HTML and the generated
+markdown line viewer are sent with `Content-Security-Policy: sandbox`; PDFs
+are not (C.4).
+
 ## Commits
 
 Most write handlers call `await db.commit()` themselves. Several don't: the
 category update and delete handlers, `PUT /admin/courses/{id}`,
-`PATCH …/roster/{roster_id}`, `PUT` and `DELETE /admin/users/{id}`, and both
-course-access endpoints. Those rely on `get_db`, which commits when the request
+`PATCH …/roster/{roster_id}`, and `PUT` and `DELETE /admin/users/{id}`. (The
+two course-access endpoints commit explicitly since 2026-10-24: relying on
+`get_db` let a request sent right after the 204 miss the new access.) Those rely on `get_db`, which commits when the request
 finishes without an error. Both behave the same for the client. A new handler
 should call `commit()` explicitly, because it's easier to see what happens.
 

@@ -27,7 +27,7 @@ from ..schemas.qa import (
     QuestionDetail,
     QuestionSummary,
 )
-from ..services import auto_answer, qa_service
+from ..services import auto_answer, ingestion, qa_service
 
 router = APIRouter(tags=["qa"])
 logger = structlog.get_logger()
@@ -210,11 +210,14 @@ async def set_post_accepted(
     body: PostAcceptPatch,
     member: Annotated[CourseMember, Depends(require_course_staff)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     question = await qa_service.set_post_accepted(
         db, course_id, question_id, post_id, member.user, body.is_accepted
     )
     await db.commit()
+    # The thread's historical Q&A entry follows its accepted answer (E.4).
+    background_tasks.add_task(ingestion.run_thread_reindex, course_id, question_id)
     return qa_service.serialize_question_detail(question)
 
 
@@ -231,9 +234,11 @@ async def close_question(
     question_id: int,
     member: Annotated[CourseMember, Depends(require_course_staff)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     question = await qa_service.close_question(db, course_id, question_id, member.user)
     await db.commit()
+    background_tasks.add_task(ingestion.run_thread_reindex, course_id, question_id)
     return qa_service.serialize_question_detail(question)
 
 
@@ -245,7 +250,9 @@ async def reopen_question(
     question_id: int,
     member: Annotated[CourseMember, Depends(require_course_staff)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     question = await qa_service.reopen_question(db, course_id, question_id, member.user)
     await db.commit()
+    background_tasks.add_task(ingestion.run_thread_reindex, course_id, question_id)
     return qa_service.serialize_question_detail(question)
