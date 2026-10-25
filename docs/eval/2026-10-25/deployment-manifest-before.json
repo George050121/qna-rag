@@ -1,0 +1,184 @@
+{
+  "captured_at_utc": "2026-10-25T18:33:37.474916+00:00",
+  "base_url": "http://34.172.90.165",
+  "course_id": 1,
+  "production_image_tag": "c85d5c4c",
+  "production_pipeline": 1764882,
+  "auto_answer_enabled": false,
+  "profiles": [
+    {
+      "id": 3,
+      "name": "embedding-alt",
+      "embedding_model": "Alibaba-NLP/gte-Qwen2-1.5B-instruct",
+      "query_prefix": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ",
+      "document_prefix": "",
+      "max_embed_tokens": 8192,
+      "chunking": {
+        "repo_pdf": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "schedule": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "syllabus": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "repo_markdown": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        }
+      },
+      "frozen_at": "2026-10-25 18:33:25",
+      "frozen_by_user_id": "d2b31afa-7bcc-459c-aeac-edcab0f80f38",
+      "chunk_counts": {
+        "historical_qa": 6,
+        "syllabus": 35,
+        "schedule": 52,
+        "repo_pdf": 19,
+        "repo_markdown": 88
+      },
+      "total_chunks": 200,
+      "corpus_sha256": "95322a6651c696d39e1fe760f45d96d1cd13fe7722323e555189c6447186586a"
+    },
+    {
+      "id": 1,
+      "name": "sliding-window",
+      "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+      "query_prefix": "",
+      "document_prefix": "",
+      "max_embed_tokens": 256,
+      "chunking": {
+        "repo_pdf": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "schedule": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "syllabus": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "repo_markdown": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        }
+      },
+      "frozen_at": "2026-10-25 18:33:09",
+      "frozen_by_user_id": "d2b31afa-7bcc-459c-aeac-edcab0f80f38",
+      "chunk_counts": {
+        "historical_qa": 6,
+        "syllabus": 35,
+        "schedule": 52,
+        "repo_pdf": 19,
+        "repo_markdown": 88
+      },
+      "total_chunks": 200,
+      "corpus_sha256": "95322a6651c696d39e1fe760f45d96d1cd13fe7722323e555189c6447186586a"
+    },
+    {
+      "id": 2,
+      "name": "type-tailored",
+      "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+      "query_prefix": "",
+      "document_prefix": "",
+      "max_embed_tokens": 256,
+      "chunking": {
+        "repo_pdf": {
+          "kind": "sliding_window",
+          "size": 200,
+          "overlap": 40
+        },
+        "schedule": {
+          "kind": "sliding_window",
+          "size": 250,
+          "overlap": 30
+        },
+        "syllabus": {
+          "kind": "semantic",
+          "unit": "sentence",
+          "max_size": 200,
+          "overflow": {
+            "size": 200,
+            "overlap": 40
+          },
+          "similarity_threshold": 0.25
+        },
+        "repo_markdown": {
+          "kind": "semantic",
+          "unit": "sentence",
+          "max_size": 200,
+          "overflow": {
+            "size": 200,
+            "overlap": 40
+          },
+          "similarity_threshold": 0.25
+        }
+      },
+      "frozen_at": "2026-10-25 18:33:14",
+      "frozen_by_user_id": "d2b31afa-7bcc-459c-aeac-edcab0f80f38",
+      "chunk_counts": {
+        "historical_qa": 6,
+        "syllabus": 57,
+        "schedule": 48,
+        "repo_pdf": 19,
+        "repo_markdown": 115
+      },
+      "total_chunks": 245,
+      "corpus_sha256": "6702a1e34d8f381004be59520b0005e05d1e1ce728d7af96ee96e8d605a1d60b"
+    }
+  ],
+  "resources": [
+    {
+      "id": 1,
+      "title": "Evaluation syllabus",
+      "source_base": "eval/sample_data/web/syllabus.html",
+      "status": "DONE",
+      "content_hash": "3fed03447124b69476e3ed53598b64f8f17c488c5ae836eb9a7d426f156b48d8",
+      "last_synced_at": "2026-10-25 18:25:11"
+    },
+    {
+      "id": 2,
+      "title": "Evaluation schedule",
+      "source_base": "eval/sample_data/web/schedule.html",
+      "status": "DONE",
+      "content_hash": "20733968a3ad284d10cb002f0aaa5818476c173dafa186ca18d151d55ad6bff3",
+      "last_synced_at": "2026-10-25 18:27:48"
+    },
+    {
+      "id": 3,
+      "title": "Evaluation repository",
+      "source_base": "eval/sample_data/repo",
+      "status": "DONE",
+      "content_hash": "e083969125974d238a462fa4bdc3b88ad68a829582a90cb3184ec81519fb4762",
+      "last_synced_at": "2026-10-25 18:32:54"
+    }
+  ],
+  "input_sha256": {
+    "eval/README.md": "a36b6f4ea077066eec604f3f469f9de7240adca9137dfb06a533c0fa8a324409",
+    "eval/compare_harness.py": "219ad0f4edd4f3dac53d62a28f35f0c6685a43f4fb3f170143f94172fd41df18",
+    "eval/configs.example.json": "f9f748a42044d0415e3975488f535c5b20e68674e854dc11237fa42931649e59",
+    "eval/configs.json": "1b719835e94daebb39e5df716a84123ac8022a2ba0c199cd74f53d70a9c4ee6f",
+    "eval/ground_truth.json": "7c35b09b4276d940e5f623acc826256b559f71f08b750808f00453a789ab99a7",
+    "eval/sample_data/repo/lecture-10/slides.pdf": "1a1a0638dddb219c9c2ee52c08799a8bf842c7f36523f31424defbc82ba9a808",
+    "eval/sample_data/repo/p1-side-scroller/instructions.md": "8fb581255d92417ee99c6348e82913e81dadcef8c60b4dd44d7848d2e99989d8",
+    "eval/sample_data/repo/p1-side-scroller/rubric.md": "bee0d94582bd45e02af43343e6ae09fd2a63e4d91a7de683cf9f3caa4314664f",
+    "eval/sample_data/repo/p2-buzzer/docs/realtime.md": "50b8cf971208cd36ca283363315dbcce6cbfe16beba62734d9091c8d360625a9",
+    "eval/sample_data/repo/p2-buzzer/instructions.md": "2bb505cd9ed8c94b3a33de2130aba277bbef9dc2c051375dd1b0ec1dc52a6497",
+    "eval/sample_data/repo/p2-buzzer/rubric.md": "9759e69c2140bff19b2337965f3e995e56573d2afa68bd775b5ac4d920a1dd8b",
+    "eval/sample_data/web/schedule.html": "f909ff771087c69bdb89393720dd35b6db3e3afcafba8f0bd8a24babfceccc23",
+    "eval/sample_data/web/syllabus.html": "af947fa069ec2377a4e513deddc4adc395e9f1a545ff75889f172d4a3093e8de"
+  }
+}
