@@ -5,7 +5,9 @@ T4: "Repository fetching uses a shallow clone, authenticated with a GitLab
 access token that staff provide and the app stores as a runtime secret".
 The token is the GITLAB_TOKEN environment variable. It goes to git as an
 HTTP header, never in the URL, so it can't end up in .git/config, a remote
-listing or an error message, and nothing here logs it.
+listing or an error message, and nothing here logs it. It is sent only to
+the trusted GitLab origin, GITLAB_URL: a repository on any other host is
+cloned without credentials.
 
 Only `.md` and `.pdf` files are kept (T4), under the same size and count
 limits as a zip upload, and stored like uploads so citations can link to
@@ -71,14 +73,33 @@ def _redact(text: str) -> str:
     return text.replace(token, "***") if token else text
 
 
-def _git_env() -> dict[str, str]:
+def _origin(url: str) -> str:
+    """scheme://host[:port], lowercased, for comparing a URL with GITLAB_URL."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme.lower()}://{host}{port}"
+
+
+def _git_env(clone_url: str) -> dict[str, str]:
     """git's environment. Config goes in GIT_CONFIG_* variables, not `-c`
-    arguments, so the token never appears in a process listing."""
+    arguments, so the token never appears in a process listing.
+
+    The token is added only when the clone URL is on the trusted GitLab
+    origin (GITLAB_URL), and even then under a URL-scoped key
+    (`http.<origin>/.extraHeader`), so git sends it to that origin only.
+    Any other host, a public repository on github.com say, gets no
+    credentials at all.
+    """
     config = [("http.followRedirects", "false")]
-    if settings.GITLAB_TOKEN:
+    trusted = _origin(settings.GITLAB_URL)
+    if settings.GITLAB_TOKEN and _origin(clone_url) == trusted:
         credentials = base64.b64encode(f"oauth2:{settings.GITLAB_TOKEN}".encode())
         config.append(
-            ("http.extraHeader", f"Authorization: Basic {credentials.decode()}")
+            (
+                f"http.{trusted}/.extraHeader",
+                f"Authorization: Basic {credentials.decode()}",
+            )
         )
     env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -93,8 +114,8 @@ def _git_env() -> dict[str, str]:
     return env
 
 
-def _git(args: list[str], cwd: str | None = None) -> str:
-    env = _git_env()
+def _git(args: list[str], clone_url: str, cwd: str | None = None) -> str:
+    env = _git_env(clone_url)
     try:
         done = subprocess.run(
             ["git", *args],
@@ -123,8 +144,11 @@ def clone(clone_url: str) -> ClonedRepository:
     """
     with tempfile.TemporaryDirectory(prefix="clone-") as tmp:
         target = str(Path(tmp) / "repo")
-        _git(["clone", "--depth", "1", "--single-branch", "--", clone_url, target])
-        commit = _git(["rev-parse", "HEAD"], cwd=target).strip()
+        _git(
+            ["clone", "--depth", "1", "--single-branch", "--", clone_url, target],
+            clone_url,
+        )
+        commit = _git(["rev-parse", "HEAD"], clone_url, cwd=target).strip()
         return _read_files(Path(target), commit)
 
 

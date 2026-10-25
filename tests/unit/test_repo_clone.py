@@ -5,8 +5,10 @@ Unit tests for shallow-cloning course repositories (T4; docs/design-rag.md C.4).
 from __future__ import annotations
 
 import base64
+import http.server
 import shutil
 import subprocess
+import threading
 
 import pytest
 
@@ -51,17 +53,82 @@ def test_bad_repository_urls_are_refused(url):
         repository_location(url)
 
 
-def test_token_goes_to_git_as_a_header_never_an_argument(monkeypatch):
+def test_token_goes_only_to_the_trusted_origin_never_an_argument(monkeypatch):
     from app.config import settings
     from app.services import repo_clone
 
     monkeypatch.setattr(settings, "GITLAB_TOKEN", "glpat-SECRET")
-    env = repo_clone._git_env()
-    values = [env[f"GIT_CONFIG_VALUE_{i}"] for i in range(int(env["GIT_CONFIG_COUNT"]))]
+    monkeypatch.setattr(settings, "GITLAB_URL", "https://git.doit.wisc.edu")
     expected = base64.b64encode(b"oauth2:glpat-SECRET").decode()
-    assert f"Authorization: Basic {expected}" in values
-    assert "false" in values  # http.followRedirects
+
+    def config(env):
+        n = int(env["GIT_CONFIG_COUNT"])
+        return {env[f"GIT_CONFIG_KEY_{i}"]: env[f"GIT_CONFIG_VALUE_{i}"] for i in range(n)}
+
+    trusted = config(repo_clone._git_env("https://git.doit.wisc.edu/g/p.git"))
+    # URL-scoped, so even git itself only sends it to that origin
+    assert trusted["http.https://git.doit.wisc.edu/.extraHeader"] == (
+        f"Authorization: Basic {expected}"
+    )
+    assert trusted["http.followRedirects"] == "false"
+
+    for other in (
+        "https://github.com/g/p.git",
+        "https://git.doit.wisc.edu.evil.com/g/p.git",  # look-alike host
+        "https://git.doit.wisc.edu:8443/g/p.git",  # same host, other port
+    ):
+        values = " ".join(config(repo_clone._git_env(other)).values())
+        assert expected not in values and "SECRET" not in values, other
+
     assert repo_clone._redact("fatal: glpat-SECRET denied") == "fatal: *** denied"
+
+
+class _Recorder(http.server.BaseHTTPRequestHandler):
+    """Records the headers of every request git makes, then answers 404."""
+
+    seen: list[dict] = []
+
+    def do_GET(self):  # noqa: N802 (http.server's naming)
+        type(self).seen.append(dict(self.headers))
+        self.send_response(404)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def _serve():
+    handler = type("Handler", (_Recorder,), {"seen": []})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, handler.seen
+
+
+def test_other_hosts_receive_no_credentials_from_git(monkeypatch):
+    """Regression test (review of !24): with a dummy token configured, a clone
+    from a host other than GITLAB_URL must reach the wire with no
+    Authorization header, while the trusted origin gets it."""
+    from app.config import settings
+    from app.services import repo_clone
+
+    trusted, trusted_seen = _serve()
+    other, other_seen = _serve()
+    try:
+        monkeypatch.setattr(settings, "GITLAB_TOKEN", "dummy-token-123")
+        monkeypatch.setattr(
+            settings, "GITLAB_URL", f"http://127.0.0.1:{trusted.server_port}"
+        )
+        for server in (other, trusted):
+            with pytest.raises(repo_clone.CloneError):  # the servers answer 404
+                repo_clone.clone(f"http://127.0.0.1:{server.server_port}/g/p.git")
+    finally:
+        trusted.shutdown()
+        other.shutdown()
+
+    assert other_seen, "git made no request to the untrusted server"
+    assert not any("Authorization" in h for h in other_seen)
+    expected = "Basic " + base64.b64encode(b"oauth2:dummy-token-123").decode()
+    assert trusted_seen and all(h.get("Authorization") == expected for h in trusted_seen)
 
 
 @pytest.fixture()
