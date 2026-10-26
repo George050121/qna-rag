@@ -32,3 +32,5 @@ same kind of grading error. Recheck the rebuilt backend image and keep the final
 VM reachable through the grading window. Deployment of !31 requires another
 reviewed main-to-production MR; source-only test results do not prove that the
 currently running image contains the dependency.
+
+The independent backend-requirements test run is saved in [the raw unit log](verification/2026-10-26/backend-requirements-unit.log). This run used the backend dependency file without the extra unit requirements; it was not a fresh Docker image build.
