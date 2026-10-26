@@ -25,3 +25,7 @@ pypdf>=5.0
 pytest>=8.0
 pytest-asyncio>=0.23
 httpx>=0.27
+# In-memory SQLite for the in-process RAG posting tests
+# (tests/unit/test_rag_posting_flow.py). Listed here, not only in
+# tests/unit/requirements.txt, because tests run in the backend image.
+aiosqlite>=0.20
