@@ -32,7 +32,7 @@ staff/
     ├── App.tsx                  routes + Questions / Categories / Resources / AI Settings nav
     ├── components/ui/           identical copy of the student primitives  → see its README
     ├── lib/                     identical except X-App-Surface: staff     → see its README
-    └── pages/                   student pages + staff controls + CategoriesPage → see its README
+    └── pages/                   student pages + moderation, Categories, Resources and AI Settings → see its README
 ```
 
 ## How `App.tsx` differs from the student app
@@ -41,7 +41,7 @@ staff/
 <CourseProvider>
   /login                    → LoginPage
   <RequireAuth>             (token present in localStorage?)
-    <Layout>                header: "Course Q&A — Staff", NavLink tabs (Questions | Categories),
+    <Layout>                header: "Course Q&A — Staff", NavLink tabs (Questions | Categories | Resources | AI Settings),
                             course picker (when the user has more than one course), Logout
       /questions               → QuestionsPage
       /questions/new           → AskQuestionPage
@@ -67,8 +67,13 @@ staff/
   `pages/QuestionsPage.tsx`, `main.tsx` and `index.css` are identical between
   the two. A change to any of them, such as a new field in `types.ts` for AI
   answers or theme tokens for T8, has to be made in both apps.
-- **The staff controls are only in `pages/QuestionDetailPage.tsx` and
-  `pages/CategoriesPage.tsx`.** That is where staff review of AI-generated
-  answers would go.
-- **The same gaps as the student app:** a dark theme with hardcoded colors,
-  no token refresh, and no redirect on 401.
+- **Staff controls span four pages.** `QuestionDetailPage.tsx` handles
+  acceptance/close/reopen, `CategoriesPage.tsx` manages categories,
+  `ResourcesPage.tsx` handles profiles, ingestion, citations and freeze,
+  and `AiSettingsPage.tsx` configures live answers. Backend course-role
+  checks remain authoritative for all of them.
+- **Light/dark themes use semantic tokens**, including the Resources and
+  AI Settings surfaces. The choice persists under `qna-theme`; use the
+  existing utilities rather than introducing raw palette classes.
+- **Auth limitations remain:** no token refresh and no automatic redirect
+  on a 401 response. Re-login also renews the file-link cookie.

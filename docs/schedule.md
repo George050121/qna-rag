@@ -39,25 +39,39 @@
 
 ### Integration update, 2026-10-25
 
-- yding275 reviewed and approved jyu448's !18, !19 and !20; all three passed
-  their pipelines and were merged to main in order. After each parent merged,
-  the next stacked MR was retargeted to main and its pipeline rerun.
-- Original-source unit tests independently rerun for review: !18 89 passed,
-  !19 121 passed, !20 121 passed. The compare endpoint is jyu448's completed
-  implementation; yding275 is integrating it rather than duplicating it.
-- yding275's posting stack includes migration 003, course-scoped T4 wiring,
-  live-answer settings UI/API, and the D.1 profile freeze UI/API. Combined
-  unit/in-process flow suite: 165 passed. Posting still requires peer approval
-  and a green MR pipeline before main/production deployment.
-- VM confirmed RUNNING (e2-standard-4), public URL in DEPLOYMENT_URL.txt;
-  deployment, VM ingestion/freeze and the actual VM harness report remain
-  pending. Local harness results are not the final deployment report.
-- T4 repository URL clone and re-sync remain separate outstanding work; the
-  merged upload path covers the sample-data route required by the harness.
+These are actual completion notes. The timeline above retains the original
+and previously revised targets; a missed target is not a completed milestone.
+
+- !18–!20 (ingestion/uploads/compare), !21 (posting, migration 003,
+  course-scoped T4 wiring, AI Settings and freeze), !24 (clone/re-sync) and
+  !25 (file-cookie configuration) have peer approval and are merged.
+  The !24 review caught a globally sent Git authorization header; the
+  corrected origin-scoped version passed an independent 175-test run.
+- !23 restored the original 73 Claude session logs, preserving history.
+- D.1 completed on the VM: seed once; course 1; all three resources DONE;
+  profiles at 200/245/200 chunks; auto-answer off; all profiles frozen.
+  The unmodified harness completed 112/112 requests, eight configurations,
+  exit 0, no HTTP errors. !27 merged the official reports, raw run evidence
+  and five-axis analysis to main on October 25.
+- !26 deployed reviewed main to production using a merge commit. Pipeline
+  1765385 passed build and deploy; backend/nginx run image e73f7a3a.
+  Health endpoint and all three apps return 200. Real HTML, Markdown line
+  and PDF page citations open after login. Frozen corpus hashes remained
+  unchanged after deployment. Keep the VM running through October 27.
+- Wrap-up branch now contains a yding275 personal draft, actual Codex
+  dialogue export, Resources light/dark screenshots and a 98-pair contrast
+  audit. Real clone/re-sync/frozen-profile acceptance passed on the VM:
+  one test, 4.03 seconds, no skips, isolated course 3. These require the
+  wrap-up MR and peer approval before they count as on main; the personal
+  draft also awaits its author's wording review.
+- jyu448's personal document remains that member's responsibility. TA code
+  review is not booked; booking entry is pending. No preliminary grading
+  report has been obtained, so CI results are not reported as grading results.
 
 | Date | What we will review |
 |---|---|
 | 2026-10-14 | Design doc merged; confirm the split and dates before implementation starts |
 | 2026-10-18 | Progress against the timeline; first deploy working; move dates that have slipped |
 | 2026-10-22 | Progress against the timeline; what is left before the eval run and the preliminary grading run (2026-10-25) |
-| 2026-10-25 | Preliminary grading results; final fixes; VM stays up through the 2026-10-27 deadline |
+| 2026-10-25 | Deployment and VM report verified; review preliminary results when available; final fixes; VM stays up through October 27 |
+| 2026-10-26 | Both personal documents and final evidence merged; book TA review once the entry is available |

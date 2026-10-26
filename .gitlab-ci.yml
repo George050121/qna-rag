@@ -23,6 +23,7 @@ python-lint:
   script:
     - ruff check backend/ scripts/
     - ruff format --check backend/ scripts/
+    - python scripts/audit_theme_contrast.py
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
