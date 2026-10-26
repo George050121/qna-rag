@@ -1,0 +1,76 @@
+{"check": "posting", "course_id": 4, "question_id": 17, "ai_post_id": 17, "accepted": true, "history_chunks": 1, "unmatched_at_045": true, "strict_threshold": true, "disabled": true}
+.{"check": "compare", "course_id": 5, "matched": true, "unmatched": true, "dry_run_counts": [0, 0, 0], "permissions": true, "missing_model": 422}
+.E
+==================================== ERRORS ====================================
+_____ ERROR at setup of test_live_web_urls_resync_and_coexisting_profiles ______
+
+live_admin_token = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMmIzMWFmYS03YmNjLTQ1OWMtYWVhYy1lZGNhYjBmODBmMzgiLCJyb2xlIjoiQURNSU4i...N-1lj4myWZuyPupX42QxJHsVskQckdurQ0vH-awRlbI6cu0KQMwWjc5WvqKlDmZjtQM2P2zODviOhyvel_o9muo43MRynG4FKwHcQzJIUcoph-cRZTl6hw'
+base_url = 'http://34.172.90.165'
+
+    @pytest.fixture
+    def live_board(live_admin_token, base_url):
+        with ExitStack() as stack:
+            admin = stack.enter_context(
+                httpx.Client(
+                    base_url=base_url, headers=admin_headers(live_admin_token), timeout=180
+                )
+            )
+            course = _ok(
+                admin.post(
+                    "/api/admin/courses",
+                    json={
+                        "name": f"RAG acceptance {uuid.uuid4().hex[:8]}",
+                        "semester": "Test",
+                    },
+                ),
+                201,
+            )["id"]
+            clients = {}
+            for role in ("STAFF", "STUDENT"):
+                username = f"audit_{role.lower()}_{uuid.uuid4().hex[:10]}"
+                password = secrets.token_urlsafe(24)
+                user = _ok(
+                    admin.post(
+                        "/api/admin/users",
+                        json={
+                            "username": username,
+                            "display_name": f"Audit {role}",
+                            "password": password,
+                        },
+                    ),
+                    201,
+                )
+                _ok(
+                    admin.post(
+                        f"/api/admin/users/{user['id']}/course-access",
+                        json={"course_id": course, "role": role},
+                    ),
+                    204,
+                )
+                client = stack.enter_context(httpx.Client(base_url=base_url, timeout=180))
+>               login = _ok(
+                    client.post(
+                        "/api/auth/login", json={"username": username, "password": password}
+                    )
+                )
+
+tests/integration/test_live_rag_acceptance.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+response = <Response [429 Too Many Requests]>, status = 200
+
+    def _ok(response: httpx.Response, status: int = 200):
+>       assert response.status_code == status, response.text
+E       AssertionError: {"error":"Rate limit exceeded: 5 per 15 minute"}
+E       assert 429 == 200
+E        +  where 429 = <Response [429 Too Many Requests]>.status_code
+
+tests/integration/test_live_rag_acceptance.py:38: AssertionError
+------------------------------ Captured log setup ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://34.172.90.165/api/admin/courses "HTTP/1.1 201 Created"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://34.172.90.165/api/admin/users "HTTP/1.1 201 Created"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://34.172.90.165/api/admin/users/5c77d32f-24c0-45fd-8e2a-176fc12ae2ac/course-access "HTTP/1.1 204 No Content"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://34.172.90.165/api/auth/login "HTTP/1.1 429 Too Many Requests"
+=========================== short test summary info ============================
+ERROR tests/integration/test_live_rag_acceptance.py::test_live_web_urls_resync_and_coexisting_profiles
+2 passed, 1 error in 88.59s (0:01:28)

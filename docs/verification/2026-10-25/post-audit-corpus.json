@@ -1,0 +1,57 @@
+{
+  "checked_at_utc": "2026-10-26T01:02:38.926110+00:00",
+  "profiles": [
+    {
+      "name": "embedding-alt",
+      "chunks": 200,
+      "corpus_sha256": "95322a6651c696d39e1fe760f45d96d1cd13fe7722323e555189c6447186586a",
+      "frozen": true,
+      "unchanged": true
+    },
+    {
+      "name": "sliding-window",
+      "chunks": 200,
+      "corpus_sha256": "95322a6651c696d39e1fe760f45d96d1cd13fe7722323e555189c6447186586a",
+      "frozen": true,
+      "unchanged": true
+    },
+    {
+      "name": "type-tailored",
+      "chunks": 245,
+      "corpus_sha256": "6702a1e34d8f381004be59520b0005e05d1e1ce728d7af96ee96e8d605a1d60b",
+      "frozen": true,
+      "unchanged": true
+    }
+  ],
+  "runtime_configuration_ready": true,
+  "grader_account_ready": true,
+  "eval_auto_answer_enabled": false,
+  "eval_resources_done": true,
+  "other_saved_auto_answer_settings": [
+    {
+      "course_id": 4,
+      "enabled": false,
+      "profile_id": 7
+    },
+    {
+      "course_id": 5,
+      "enabled": false,
+      "profile_id": 8
+    },
+    {
+      "course_id": 7,
+      "enabled": true,
+      "profile_id": 9
+    },
+    {
+      "course_id": 8,
+      "enabled": false,
+      "profile_id": 10
+    },
+    {
+      "course_id": 9,
+      "enabled": false,
+      "profile_id": 11
+    }
+  ]
+}

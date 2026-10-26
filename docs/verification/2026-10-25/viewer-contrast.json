@@ -1,0 +1,30 @@
+{
+  "before": {
+    "light": {
+      "body": 16.311752683303915,
+      "line_number": 6.467081104748639,
+      "highlighted_body": 13.383947377075259,
+      "highlighted_line_number": 5.3063012215620455
+    },
+    "dark": {
+      "body": 13.508720544673917,
+      "line_number": 6.0173456906798695,
+      "highlighted_body": 8.523027077374703,
+      "highlighted_line_number": 3.796510564119194
+    }
+  },
+  "after": {
+    "light": {
+      "body": 16.311752683303915,
+      "line_number": 6.467081104748639,
+      "highlighted_body": 13.383947377075259,
+      "highlighted_line_number": 13.383947377075259
+    },
+    "dark": {
+      "body": 13.508720544673917,
+      "line_number": 6.0173456906798695,
+      "highlighted_body": 8.523027077374703,
+      "highlighted_line_number": 8.523027077374703
+    }
+  }
+}

@@ -1,0 +1,731 @@
+{
+  "checked_at_utc": "2026-10-26T00:35:39.593312+00:00",
+  "mrs": [
+    {
+      "iid": 1,
+      "title": "Add team schedule (docs/schedule.md)",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-09T15:24:40.690-05:00",
+      "review_requested_at": "2026-10-09T15:24:40.812-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-09T16:00:55.202-05:00",
+      "first_peer_review_hours": 0.604,
+      "first_peer_review_excerpt": "Reviewed against R0: Team table has both NetIDs, Timeline has all four columns with an owner and YYYY-MM-DD date on every row, T3\u2013T10 are all covered, and there",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-09T20:35:18.954-05:00",
+      "sha": "686e1ad0d700c581ac828d5d3279102ddd7d9a56",
+      "head_pipeline": {
+        "id": 1731359,
+        "status": "success",
+        "sha": "686e1ad0d700c581ac828d5d3279102ddd7d9a56",
+        "created_at": "2026-10-09T15:24:42.274-05:00",
+        "finished_at": "2026-10-09T15:25:18.200-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 2,
+      "title": "Adjust team schedule: earlier profiles, first deploy, shared T6",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-09T20:35:46.688-05:00",
+      "review_requested_at": "2026-10-09T20:35:46.688-05:00",
+      "request_recorded": false,
+      "first_peer_review_at": "2026-10-09T21:31:55.565-05:00",
+      "first_peer_review_hours": 0.936,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-09T21:32:01.029-05:00",
+      "sha": "b975df96d1b733f3e7938a3203a056ac8a757c61",
+      "head_pipeline": {
+        "id": 1731967,
+        "status": "success",
+        "sha": "b975df96d1b733f3e7938a3203a056ac8a757c61",
+        "created_at": "2026-10-09T20:35:48.504-05:00",
+        "finished_at": "2026-10-09T20:36:33.221-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 3,
+      "title": "Verify AI session logging (T0) for yding275",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-09T21:13:39.541-05:00",
+      "review_requested_at": "2026-10-09T21:13:39.660-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-09T21:32:59.258-05:00",
+      "first_peer_review_hours": 0.322,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-09T21:33:07.078-05:00",
+      "sha": "c81f68a0631091abf86a2202fb1de76742cebffa",
+      "head_pipeline": {
+        "id": 1732043,
+        "status": "success",
+        "sha": "c81f68a0631091abf86a2202fb1de76742cebffa",
+        "created_at": "2026-10-09T21:13:41.086-05:00",
+        "finished_at": "2026-10-09T21:14:17.337-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 4,
+      "title": "Add jyu448 AI session logs",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-09T21:39:20.597-05:00",
+      "review_requested_at": "2026-10-09T21:39:20.706-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-09T21:48:54.322-05:00",
+      "first_peer_review_hours": 0.159,
+      "first_peer_review_excerpt": "Reviewed. LGTM :thumbsup:\n\n- Only adds 5 session logs under `ai_log/`; no application code changed\n- All commits authored by `jyu448@wisc.edu`\n- No secrets or c",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-09T21:49:18.936-05:00",
+      "sha": "2bd0497e12b4e84fb8f8dc50409827cadd31901f",
+      "head_pipeline": {
+        "id": 1732102,
+        "status": "success",
+        "sha": "2bd0497e12b4e84fb8f8dc50409827cadd31901f",
+        "created_at": "2026-10-09T21:39:22.671-05:00",
+        "finished_at": "2026-10-09T21:40:00.708-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 5,
+      "title": "Show a readable message for 422 validation errors",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-11T00:02:47.034-05:00",
+      "review_requested_at": "2026-10-11T00:02:47.158-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-11T14:42:07.380-05:00",
+      "first_peer_review_hours": 14.656,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-11T14:42:14.868-05:00",
+      "sha": "137413b6a85051273e4f6def7580d078f6706bd8",
+      "head_pipeline": {
+        "id": 1733952,
+        "status": "success",
+        "sha": "137413b6a85051273e4f6def7580d078f6706bd8",
+        "created_at": "2026-10-11T00:02:50.061-05:00",
+        "finished_at": "2026-10-11T00:03:28.898-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 6,
+      "title": "Keep non-admin accounts out of the admin app",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-11T00:03:44.694-05:00",
+      "review_requested_at": "2026-10-11T00:03:44.839-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-11T14:42:24.972-05:00",
+      "first_peer_review_hours": 14.644,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-11T14:42:32.170-05:00",
+      "sha": "ee3eadb130dc06894963e160bf96ffd72fbd8773",
+      "head_pipeline": {
+        "id": 1733959,
+        "status": "success",
+        "sha": "ee3eadb130dc06894963e160bf96ffd72fbd8773",
+        "created_at": "2026-10-11T00:03:46.749-05:00",
+        "finished_at": "2026-10-11T00:04:23.599-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 7,
+      "title": "Add READMEs for backend/app/routers, services and models (T3)",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-11T15:10:04.692-05:00",
+      "review_requested_at": "2026-10-11T15:10:04.813-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-11T16:19:27.304-05:00",
+      "first_peer_review_hours": 1.156,
+      "first_peer_review_excerpt": "Checked these against the code: cascades/FKs, the permission dependencies and X-App-Surface behavior, the handlers that rely on get_db to commit, token lifetime",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-11T16:19:51.490-05:00",
+      "sha": "37bc34fdde5062cfdcdca46f3a64950fe6ba3c0d",
+      "head_pipeline": {
+        "id": 1734598,
+        "status": "success",
+        "sha": "37bc34fdde5062cfdcdca46f3a64950fe6ba3c0d",
+        "created_at": "2026-10-11T15:10:07.122-05:00",
+        "finished_at": "2026-10-11T15:10:44.908-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 8,
+      "title": "Add directory READMEs for schemas, common and the three frontend apps (T3)",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-11T16:18:52.378-05:00",
+      "review_requested_at": "2026-10-11T16:18:52.512-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-11T16:22:28.226-05:00",
+      "first_peer_review_hours": 0.06,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-11T16:22:39.025-05:00",
+      "sha": "cd0ea793e7f0d8755278915f33bb07cce61cd85b",
+      "head_pipeline": {
+        "id": 1734649,
+        "status": "success",
+        "sha": "cd0ea793e7f0d8755278915f33bb07cce61cd85b",
+        "created_at": "2026-10-11T16:20:41.562-05:00",
+        "finished_at": "2026-10-11T16:21:26.170-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 9,
+      "title": "Add RAG design document draft (T3)",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-11T20:03:40.075-05:00",
+      "review_requested_at": "2026-10-11T20:03:40.251-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-12T15:55:35.647-05:00",
+      "first_peer_review_hours": 19.865,
+      "first_peer_review_excerpt": "Read the whole draft. It's thorough, and the claims I spot-checked against the code and eval/ are accurate (PostCreate extra=\"forbid\", the badge ternary in both",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-14T23:44:44.557-05:00",
+      "sha": "293911b83acb8635d459504d324e0e29a59db428",
+      "head_pipeline": {
+        "id": 1742638,
+        "status": "success",
+        "sha": "293911b83acb8635d459504d324e0e29a59db428",
+        "created_at": "2026-10-14T23:06:10.180-05:00",
+        "finished_at": "2026-10-14T23:07:10.272-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 10,
+      "title": "Update T3 owners in schedule: jyu448 runs the Elephant, yding275 runs the Goldfish",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-12T10:14:00.324-05:00",
+      "review_requested_at": "2026-10-12T10:14:00.432-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-12T15:53:52.831-05:00",
+      "first_peer_review_hours": 5.665,
+      "first_peer_review_excerpt": "Matches what we agreed: you run the Elephant on 10-13, I run the Goldfish and fill in the A/B decisions on 10-14, and we approve and merge together. Approving.",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-12T15:54:02.540-05:00",
+      "sha": "8aa30ff0773f22160273c11e7cc4a0c135a62328",
+      "head_pipeline": {
+        "id": 1736865,
+        "status": "success",
+        "sha": "8aa30ff0773f22160273c11e7cc4a0c135a62328",
+        "created_at": "2026-10-12T10:14:02.233-05:00",
+        "finished_at": "2026-10-12T10:14:43.025-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 11,
+      "title": "T3: Settle the T4 open items in design-rag.md",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-15T00:10:02.883-05:00",
+      "review_requested_at": "2026-10-15T00:10:03.033-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-15T15:26:41.942-05:00",
+      "first_peer_review_hours": 15.277,
+      "first_peer_review_excerpt": "Reviewed. These all look right to me, and #4's correction is a real catch: deleting by resource_id after writing would have wiped the new chunks too. The struct",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-15T16:15:31.045-05:00",
+      "sha": "448518d564a27686e204b63ef7a765292078c9c2",
+      "head_pipeline": {
+        "id": 1743867,
+        "status": "success",
+        "sha": "448518d564a27686e204b63ef7a765292078c9c2",
+        "created_at": "2026-10-15T15:46:42.987-05:00",
+        "finished_at": "2026-10-15T15:47:24.011-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 12,
+      "title": "Add production compose file and CI build/deploy stages (T9)",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-15T14:42:06.689-05:00",
+      "review_requested_at": "2026-10-15T14:42:06.827-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-15T16:35:31.361-05:00",
+      "first_peer_review_hours": 1.89,
+      "first_peer_review_excerpt": "Checked against deployment_instructions.md Parts 6\u20137: the CI jobs match the template with our values, and the prod compose file meets every Part 7 rule (CI imag",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-15T16:35:46.385-05:00",
+      "sha": "644699425e5690135196ebb1e3eb9b7a1bdeff1b",
+      "head_pipeline": {
+        "id": 1743790,
+        "status": "success",
+        "sha": "644699425e5690135196ebb1e3eb9b7a1bdeff1b",
+        "created_at": "2026-10-15T14:42:08.515-05:00",
+        "finished_at": "2026-10-15T14:42:46.818-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 13,
+      "title": "First deploy: main to production",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-18T21:01:06.310-05:00",
+      "review_requested_at": "2026-10-18T21:01:06.412-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-18T21:12:48.550-05:00",
+      "first_peer_review_hours": 0.195,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-18T21:13:07.474-05:00",
+      "sha": "4fa0d8b059ffbc28ec22a9955687ec98fc7279b3",
+      "head_pipeline": {
+        "id": 1749895,
+        "status": "success",
+        "sha": "4fa0d8b059ffbc28ec22a9955687ec98fc7279b3",
+        "created_at": "2026-10-18T21:01:11.914-05:00",
+        "finished_at": "2026-10-18T21:01:49.786-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 14,
+      "title": "Add Ollama, Infinity and ChromaDB to both Compose files (T5)",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-18T21:08:03.466-05:00",
+      "review_requested_at": "2026-10-18T21:08:03.568-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-18T23:30:09.903-05:00",
+      "first_peer_review_hours": 2.368,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-18T23:30:18.672-05:00",
+      "sha": "4d385c383bf26ea8c713d4d0071fbe90cb328893",
+      "head_pipeline": {
+        "id": 1749911,
+        "status": "success",
+        "sha": "4d385c383bf26ea8c713d4d0071fbe90cb328893",
+        "created_at": "2026-10-18T21:08:04.977-05:00",
+        "finished_at": "2026-10-18T21:08:44.243-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 15,
+      "title": "Record the deployment URL (T9)",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-18T21:08:27.005-05:00",
+      "review_requested_at": "2026-10-18T21:08:27.130-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-18T21:13:32.857-05:00",
+      "first_peer_review_hours": 0.085,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-18T21:13:38.132-05:00",
+      "sha": "420c043af7e1238adaeb7db8eb7b92f7938176c6",
+      "head_pipeline": {
+        "id": 1749912,
+        "status": "success",
+        "sha": "420c043af7e1238adaeb7db8eb7b92f7938176c6",
+        "created_at": "2026-10-18T21:08:28.232-05:00",
+        "finished_at": "2026-10-18T21:09:03.503-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 16,
+      "title": "T8: semantic color tokens and light/dark theme for all three apps",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-18T23:39:24.311-05:00",
+      "review_requested_at": "2026-10-18T23:39:24.446-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-19T00:15:23.504-05:00",
+      "first_peer_review_hours": 0.6,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-19T00:15:29.952-05:00",
+      "sha": "97d408eb857c5cdceeb05d3968b1b1515162afc2",
+      "head_pipeline": {
+        "id": 1750186,
+        "status": "success",
+        "sha": "97d408eb857c5cdceeb05d3968b1b1515162afc2",
+        "created_at": "2026-10-18T23:39:28.040-05:00",
+        "finished_at": "2026-10-18T23:40:18.540-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 17,
+      "title": "T5: RAG services, pipeline and AI answer labels",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-22T00:40:42.938-05:00",
+      "review_requested_at": "2026-10-22T00:40:43.060-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-22T20:52:03.276-05:00",
+      "first_peer_review_hours": 20.189,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-22T20:52:26.869-05:00",
+      "sha": "076c2e72930070467e6603854f5c2e04b11c18ef",
+      "head_pipeline": {
+        "id": 1758165,
+        "status": "success",
+        "sha": "076c2e72930070467e6603854f5c2e04b11c18ef",
+        "created_at": "2026-10-22T00:40:46.064-05:00",
+        "finished_at": "2026-10-22T00:41:29.552-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 18,
+      "title": "T4: Ingest syllabus and schedule pages by URL with Text Fragment citations",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-22T20:59:54.691-05:00",
+      "review_requested_at": "2026-10-22T20:59:54.816-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-24T23:51:04.204-05:00",
+      "first_peer_review_hours": 50.853,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-24T23:52:33.072-05:00",
+      "sha": "753cef8c5da5c902a06a007d217434c8f79d4fe9",
+      "head_pipeline": {
+        "id": 1759959,
+        "status": "success",
+        "sha": "753cef8c5da5c902a06a007d217434c8f79d4fe9",
+        "created_at": "2026-10-22T20:59:56.450-05:00",
+        "finished_at": "2026-10-22T21:00:33.634-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 19,
+      "title": "T4: Upload fallback, file links, staff Resources page, historical Q&A, and the type-tailored and embedding-alt profiles",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-24T01:30:56.842-05:00",
+      "review_requested_at": "2026-10-24T01:30:57.037-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-24T23:55:08.528-05:00",
+      "first_peer_review_hours": 22.403,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-24T23:56:13.914-05:00",
+      "sha": "39caad6b5cc9cd35da2ca47e159b7e4e781fda9b",
+      "head_pipeline": {
+        "id": 1764059,
+        "status": "success",
+        "sha": "39caad6b5cc9cd35da2ca47e159b7e4e781fda9b",
+        "created_at": "2026-10-24T23:54:12.067-05:00",
+        "finished_at": "2026-10-24T23:54:46.562-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 20,
+      "title": "T6: POST /rag/compare and the RAG integration tests",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-24T01:32:26.077-05:00",
+      "review_requested_at": "2026-10-24T01:32:26.213-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-24T23:57:17.678-05:00",
+      "first_peer_review_hours": 22.414,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-24T23:58:59.779-05:00",
+      "sha": "466fc30c082b2bc48ee7e568ee8dfc7b90ee63a4",
+      "head_pipeline": {
+        "id": 1764065,
+        "status": "success",
+        "sha": "466fc30c082b2bc48ee7e568ee8dfc7b90ee63a4",
+        "created_at": "2026-10-24T23:56:50.137-05:00",
+        "finished_at": "2026-10-24T23:57:30.443-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 21,
+      "title": "T5/T7/T8: post cited AI answers, staff settings and evaluation freezing",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-25T00:03:55.271-05:00",
+      "review_requested_at": "2026-10-25T00:03:55.385-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T12:44:54.931-05:00",
+      "first_peer_review_hours": 12.683,
+      "first_peer_review_excerpt": "Reviewed and approving. Checked out the branch and ran it against real local services: lint clean, 165 unit tests, all 3 frontends typecheck, and all 36 integra",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-25T12:45:00.239-05:00",
+      "sha": "3709363ee324276b771d0dcb3b2dffb8ff705a59",
+      "head_pipeline": {
+        "id": 1764092,
+        "status": "success",
+        "sha": "3709363ee324276b771d0dcb3b2dffb8ff705a59",
+        "created_at": "2026-10-25T00:03:57.663-05:00",
+        "finished_at": "2026-10-25T00:04:36.771-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 22,
+      "title": "Deploy reviewed RAG stack from main to production",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-25T12:48:39.923-05:00",
+      "review_requested_at": "2026-10-25T12:48:40.079-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T12:54:54.110-05:00",
+      "first_peer_review_hours": 0.104,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-25T12:58:47.119-05:00",
+      "sha": "cfa17a9811f8947d5b1c10b76aa23ee58ecf5ced",
+      "head_pipeline": {
+        "id": 1764865,
+        "status": "success",
+        "sha": "cfa17a9811f8947d5b1c10b76aa23ee58ecf5ced",
+        "created_at": "2026-10-25T12:48:42.850-05:00",
+        "finished_at": "2026-10-25T12:50:51.769-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 23,
+      "title": "Merge original yding275 Claude session logs",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-25T13:01:33.050-05:00",
+      "review_requested_at": "2026-10-25T13:01:33.169-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T13:07:31.822-05:00",
+      "first_peer_review_hours": 0.1,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-25T13:07:39.835-05:00",
+      "sha": "e689b689aa32a3b3a062803c2b1e8c418dfb465e",
+      "head_pipeline": {
+        "id": 1764886,
+        "status": "success",
+        "sha": "e689b689aa32a3b3a062803c2b1e8c418dfb465e",
+        "created_at": "2026-10-25T13:01:36.336-05:00",
+        "finished_at": "2026-10-25T13:02:35.087-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 24,
+      "title": "T4: Clone repositories by URL and re-sync registered resources",
+      "state": "merged",
+      "author": "jyu448",
+      "created_at": "2026-10-25T13:10:59.574-05:00",
+      "review_requested_at": "2026-10-25T13:10:59.718-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T13:48:59.747-05:00",
+      "first_peer_review_hours": 0.633,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "yding275"
+      ],
+      "merged_at": "2026-10-25T13:49:37.741-05:00",
+      "sha": "de8119bb72960ed4ffaf24232abf14ca5f73eb96",
+      "head_pipeline": {
+        "id": 1764987,
+        "status": "success",
+        "sha": "de8119bb72960ed4ffaf24232abf14ca5f73eb96",
+        "created_at": "2026-10-25T13:41:42.381-05:00",
+        "finished_at": "2026-10-25T13:42:48.832-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 25,
+      "title": "Fix file citation sign-in on the HTTP course VM",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-25T13:34:30.009-05:00",
+      "review_requested_at": "2026-10-25T13:34:30.106-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T13:42:20.743-05:00",
+      "first_peer_review_hours": 0.131,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-25T13:42:27.988-05:00",
+      "sha": "946752bbbcf04d69dede0af0e6f1c6ef3a786ab4",
+      "head_pipeline": {
+        "id": 1764967,
+        "status": "success",
+        "sha": "946752bbbcf04d69dede0af0e6f1c6ef3a786ab4",
+        "created_at": "2026-10-25T13:34:32.199-05:00",
+        "finished_at": "2026-10-25T13:35:12.920-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 26,
+      "title": "Deploy reviewed repository ingestion and file citation fixes",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-25T13:51:52.985-05:00",
+      "review_requested_at": "2026-10-25T13:51:53.093-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T16:58:41.949-05:00",
+      "first_peer_review_hours": 3.114,
+      "first_peer_review_excerpt": "approved this merge request",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-25T17:02:37.119-05:00",
+      "sha": "d3c20f9c46f6254e9ea54a59fbe9c930211e32fc",
+      "head_pipeline": {
+        "id": 1765381,
+        "status": "success",
+        "sha": "d3c20f9c46f6254e9ea54a59fbe9c930211e32fc",
+        "created_at": "2026-10-25T17:00:20.184-05:00",
+        "finished_at": "2026-10-25T17:01:49.947-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 27,
+      "title": "Record frozen VM RAG evaluation and five-axis findings",
+      "state": "merged",
+      "author": "yding275",
+      "created_at": "2026-10-25T14:16:02.837-05:00",
+      "review_requested_at": "2026-10-25T14:16:03.004-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": "2026-10-25T16:59:42.670-05:00",
+      "first_peer_review_hours": 2.728,
+      "first_peer_review_excerpt": "Approving. Great write-up. I re-checked it against report.json: the harness, ground truth and configs are unchanged, all 112 rows are there with no null metrics",
+      "approved_by": [
+        "jyu448"
+      ],
+      "merged_at": "2026-10-25T17:00:06.340-05:00",
+      "sha": "b4bce1f896b87bd0dc690511aa13b07560baf294",
+      "head_pipeline": {
+        "id": 1765073,
+        "status": "success",
+        "sha": "b4bce1f896b87bd0dc690511aa13b07560baf294",
+        "created_at": "2026-10-25T14:16:06.816-05:00",
+        "finished_at": "2026-10-25T14:17:18.948-05:00"
+      },
+      "notes_page_full": false
+    },
+    {
+      "iid": 28,
+      "title": "Finish submission evidence and verify repository re-sync",
+      "state": "opened",
+      "author": "yding275",
+      "created_at": "2026-10-25T19:09:08.552-05:00",
+      "review_requested_at": "2026-10-25T19:09:08.655-05:00",
+      "request_recorded": true,
+      "first_peer_review_at": null,
+      "first_peer_review_hours": null,
+      "first_peer_review_excerpt": null,
+      "approved_by": [],
+      "merged_at": null,
+      "sha": "9a4be4743d7eac51504905e867e32271a0e77005",
+      "head_pipeline": {
+        "id": 1765740,
+        "status": "success",
+        "sha": "9a4be4743d7eac51504905e867e32271a0e77005",
+        "created_at": "2026-10-25T19:16:31.835-05:00",
+        "finished_at": "2026-10-25T19:17:10.163-05:00"
+      },
+      "notes_page_full": false
+    }
+  ],
+  "project_settings": {
+    "merge_method": "merge",
+    "only_allow_merge_if_pipeline_succeeds": true,
+    "only_allow_merge_if_all_discussions_are_resolved": false
+  },
+  "production_protection": {
+    "name": "production",
+    "push_access_levels": [
+      {
+        "id": 258981,
+        "access_level": 0,
+        "access_level_description": "No one",
+        "deploy_key_id": null,
+        "user_id": null,
+        "group_id": null
+      }
+    ],
+    "merge_access_levels": [
+      {
+        "id": 180735,
+        "access_level": 30,
+        "access_level_description": "Developers + Maintainers",
+        "user_id": null,
+        "group_id": null
+      }
+    ],
+    "allow_force_push": false
+  }
+}

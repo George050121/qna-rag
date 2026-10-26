@@ -1,0 +1,45 @@
+{
+  "scope": "Exact evidence bytes; VM outputs transferred through the SSH terminal as compressed base64 and checked against their remote SHA-256 before saving. No environment or credential dumps.",
+  "artifacts": [
+    {
+      "path": "live-rag-acceptance.log",
+      "bytes": 481,
+      "sha256": "2241fa4c3af605a08517a7317ae8cf7b1a60715a6ff51dc18e542db7a3e01d36"
+    },
+    {
+      "path": "live-rag-first-attempt.log",
+      "bytes": 3902,
+      "sha256": "91897cf4f0e1cdc777935638dfce56fda3e517322cb21b1be2593f6822dcf89a"
+    },
+    {
+      "path": "post-audit-corpus.json",
+      "bytes": 1275,
+      "sha256": "7d9c24c8285fba57959589f8a69a32b6b44a5c9a85c1486bf9e6eb246c7670eb"
+    },
+    {
+      "path": "runtime-health.json",
+      "bytes": 966,
+      "sha256": "c2a8e6a89acdfbe28ee8fea54698f4a0c72959215c9a1cbfa6fc1f304e3f511e"
+    },
+    {
+      "path": "gitlab-mr-audit.json",
+      "bytes": 27553,
+      "sha256": "c5be705aa5ba5961d7725e489bc2aa46d178a0533d9c439fc09f7cb3e3c0f6b7"
+    },
+    {
+      "path": "git-history-audit.json",
+      "bytes": 1924,
+      "sha256": "dfdfc634425d4f726808daed5e88bd6fbdc4c5307cc319fd59229e4a7bd09b88"
+    },
+    {
+      "path": "viewer-contrast.json",
+      "bytes": 810,
+      "sha256": "581bb28daa2fbee37b2b554d92a605f5d08acc88e38a58e355d787851059a53b"
+    },
+    {
+      "path": "unit.log",
+      "bytes": 45933,
+      "sha256": "715d47ad8c27674ba98020c4b6a16b089c594a613ebdd091755b4486bbe6784b"
+    }
+  ]
+}
