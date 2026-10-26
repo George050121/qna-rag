@@ -51,7 +51,7 @@ def _profile_body(name="sliding-window"):
     }
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def live_rag_enabled(request):
     if not request.config.getoption("--live-rag"):
         pytest.skip(
@@ -59,7 +59,7 @@ def live_rag_enabled(request):
         )
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def live_admin_token(live_rag_enabled, request):
     # Check opt-in before admin_token can start/login to a Docker stack.
     return request.getfixturevalue("admin_token")
@@ -75,25 +75,18 @@ async def live_db(live_rag_enabled):
         await engine.dispose()
 
 
-@pytest.fixture
-def live_board(live_admin_token, base_url):
+@pytest.fixture(scope="module")
+def live_actors(live_admin_token, base_url):
+    # Three logins for the module, within production's 5-per-15-minute cap.
     with ExitStack() as stack:
         admin = stack.enter_context(
             httpx.Client(
-                base_url=base_url, headers=admin_headers(live_admin_token), timeout=180
+                base_url=base_url,
+                headers=admin_headers(live_admin_token),
+                timeout=180,
             )
         )
-        course = _ok(
-            admin.post(
-                "/api/admin/courses",
-                json={
-                    "name": f"RAG acceptance {uuid.uuid4().hex[:8]}",
-                    "semester": "Test",
-                },
-            ),
-            201,
-        )["id"]
-        clients = {}
+        actors = {}
         for role in ("STAFF", "STUDENT"):
             username = f"audit_{role.lower()}_{uuid.uuid4().hex[:10]}"
             password = secrets.token_urlsafe(24)
@@ -108,13 +101,6 @@ def live_board(live_admin_token, base_url):
                 ),
                 201,
             )
-            _ok(
-                admin.post(
-                    f"/api/admin/users/{user['id']}/course-access",
-                    json={"course_id": course, "role": role},
-                ),
-                204,
-            )
             client = stack.enter_context(httpx.Client(base_url=base_url, timeout=180))
             login = _ok(
                 client.post(
@@ -122,32 +108,59 @@ def live_board(live_admin_token, base_url):
                 )
             )
             client.headers.update(admin_headers(login["access_token"]))
-            clients[role] = client  # keeps the real file_session login cookie
-        staff, student = clients["STAFF"], clients["STUDENT"]
-        root = f"/api/courses/{course}"
-        profile = _ok(staff.post(f"{root}/rag/profiles", json=_profile_body()), 201)
-        category = _ok(staff.post(f"{root}/categories", json={"name": "General"}), 201)
-        settings = {
-            "enabled": False,
-            "live_profile_id": profile["id"],
-            "similarity_threshold": 0.45,
-            "system_prompt": GUARDRAIL,
-            "generation_model": "qwen2.5:1.5b",
-        }
-        try:
-            yield SimpleNamespace(
-                admin=admin,
-                staff=staff,
-                student=student,
-                course=course,
-                root=root,
-                profile=profile,
-                category=category["id"],
-                settings=settings,
-            )
-        finally:
-            # Even a failed assertion must not leave automatic answers enabled.
-            _ok(staff.put(f"{root}/rag/settings", json=settings | {"enabled": False}))
+            actors[role] = (user["id"], client)
+        yield admin, actors
+
+
+@pytest.fixture
+def live_board(live_actors):
+    admin, actors = live_actors
+    course = _ok(
+        admin.post(
+            "/api/admin/courses",
+            json={
+                "name": f"RAG acceptance {uuid.uuid4().hex[:8]}",
+                "semester": "Test",
+            },
+        ),
+        201,
+    )["id"]
+    for role, (user_id, _) in actors.items():
+        _ok(
+            admin.post(
+                f"/api/admin/users/{user_id}/course-access",
+                json={
+                    "course_id": course,
+                    "role": role,
+                },
+            ),
+            204,
+        )
+    staff, student = actors["STAFF"][1], actors["STUDENT"][1]
+    root = f"/api/courses/{course}"
+    profile = _ok(staff.post(f"{root}/rag/profiles", json=_profile_body()), 201)
+    category = _ok(staff.post(f"{root}/categories", json={"name": "General"}), 201)
+    settings = {
+        "enabled": False,
+        "live_profile_id": profile["id"],
+        "similarity_threshold": 0.45,
+        "system_prompt": GUARDRAIL,
+        "generation_model": "qwen2.5:1.5b",
+    }
+    try:
+        yield SimpleNamespace(
+            admin=admin,
+            staff=staff,
+            student=student,
+            course=course,
+            root=root,
+            profile=profile,
+            category=category["id"],
+            settings=settings,
+        )
+    finally:
+        # Even a failed assertion must not leave automatic answers enabled.
+        _ok(staff.put(f"{root}/rag/settings", json=settings | {"enabled": False}))
 
 
 async def _resource_done(board, resource_id):
@@ -247,7 +260,9 @@ async def test_live_posting_acceptance_threshold_and_history(live_board, live_db
     citation = next(c for c in post["citations"] if "audit/syllabus.html" in c["url"])
     assert ":~:text=" in citation["url"]
     # The normal login cookie, rather than the Bearer header, authorizes file links.
-    assert b.student.get(citation["url"]).status_code == 200
+    parts = urlsplit(citation["url"])
+    file_path = parts.path + ("?" + parts.query if parts.query else "")
+    assert b.student.get(file_path).status_code == 200
     assert _history(b, question)["ids"] == []
     accepted = _ok(
         b.staff.patch(
