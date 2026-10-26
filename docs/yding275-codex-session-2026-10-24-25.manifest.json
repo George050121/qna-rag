@@ -1,0 +1,11 @@
+{
+  "thread_id": "01a1713e-b66a-7063-8c81-7cea49fb5074",
+  "source_file": "rollout-2026-10-24T23-08-17-01a1713e-b66a-7063-8c81-7cea49fb5074.jsonl",
+  "source_snapshot_sha256": "4a3995e339f66ebe3b0ce164733d68fe7cffbf2d4ea8cabc6bd4a8b60f7354f0",
+  "exported_at_utc": "2026-10-26T01:17:37.897404+00:00",
+  "first_message_utc": "2026-10-25T04:08:21.056Z",
+  "last_message_utc": "2026-10-26T01:17:33.965Z",
+  "user_messages": 37,
+  "assistant_messages": 138,
+  "credential_redactions": 0
+}
