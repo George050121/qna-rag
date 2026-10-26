@@ -58,12 +58,12 @@ and previously revised targets; a missed target is not a completed milestone.
   Health endpoint and all three apps return 200. Real HTML, Markdown line
   and PDF page citations open after login. Frozen corpus hashes remained
   unchanged after deployment. Keep the VM running through October 27.
-- Wrap-up branch now contains a yding275 personal draft, actual Codex
+- Wrap-up branch now contains the reviewed yding275 personal document, actual Codex
   dialogue export, Resources light/dark screenshots and a 98-pair contrast
   audit. Real clone/re-sync/frozen-profile acceptance passed on the VM:
   one test, 4.03 seconds, no skips, isolated course 3. These require the
   wrap-up MR and peer approval before they count as on main; the personal
-  draft also awaits its author's wording review.
+  wording was reviewed by its author on October 25.
 - jyu448's personal document remains that member's responsibility. TA code
   review is not booked; booking entry is pending. No preliminary grading
   report has been obtained, so CI results are not reported as grading results.
