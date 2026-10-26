@@ -81,6 +81,7 @@ td {{ vertical-align: top; padding: 0 12px; }}
 td.n {{ color: var(--muted); text-align: right; user-select: none; width: 1%; }}
 pre {{ margin: 0; white-space: pre-wrap; word-break: break-word; }}
 tr.hit {{ background: var(--hit); }}
+tr.hit td.n {{ color: var(--fg); }}
 </style></head>
 <body><h1>{html.escape(name)}</h1><table>{"".join(rows)}</table></body></html>"""
 
