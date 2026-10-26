@@ -30,11 +30,26 @@ Our baseline used MiniLM, 200-token windows with 40-token overlap, threshold 0.4
 
 The clearest useful change was gte-Qwen2 embeddings. For q05, it retrieved the additional Lecture 13 passage and corrected the answer from three services to six, although the names were incomplete. For q08, it found the Redis/MySQL passages and answered their roles correctly; baseline incorrectly described Socket.io as storage. The cost was much slower query embedding: 31 ms to 2,199 ms on average, with wall time increasing from 13.89 s to 17.28 s. The official file-hit count stayed at 10/13, hiding those section-level improvements. gte still missed q06 and invented checks on q07.
 
+For the type-tailored profile, we used semantic splitting at 0.25 for oversized syllabus sections and Markdown sections, capped at 200 tokens with a 200/40 sliding-window overflow. The syllabus is prose about several policies, and long Markdown instructions can change topic within one heading, so sentence/line similarity offered a way to keep related material together. Schedule entries use 250/30 windows because each dated entry already supplies a useful boundary; a larger window keeps more of that entry together. PDFs keep 200/40 windows within each page because slide text is short and fragmented, making sentence similarity less useful. Historical Q&A stays one atomic question/answer pair in every profile. These were reasons to try the choices, rather than evidence that they would outperform the baseline.
+
 Type-tailored chunking increased the corpus from 200 to 245 chunks without improving the official hit count. It still missed q06's P1 instructions. Its lower wall time, 5.56 s, came with different answer lengths and more cached prompt tokens, so I would not treat it as a general speed improvement.
 
 Threshold 0.60 reduced matched questions from thirteen to six and source hits from ten to four. The useful q12 migration-history chunk scored 0.5111, so the higher threshold discarded it. Threshold 0 had the opposite problem: q14 counted as matched even though the answer said the pizza topping was unspecified. Neither extreme looked like a better default.
 
 The prompt and generation changes also had problems. The resist-injection prompt repeated invented q06 fixes until the token limit. Literal-only declined q06 but also refused q12 despite retrieving the right thread. The 3b model added useful detail to some answers but got the closed-AI exam policy wrong. Its matched-only generation time averaged 27.67 s, compared with 11.93 s for 1.5b.
+
+The cost comparison below uses the [derived metrics](eval/2026-10-25/metrics.json) from the same 112 responses and request logs. CPU is the average busy percentage of the four-vCPU Docker host during each measured request, not process CPU or total CPU time. Unmatched requests do less work; model loads, cache state and output length also affect these single-pass timings.
+
+| Configuration | Source hits /13 | Mean wall s | Mean CPU % |
+|---|---:|---:|---:|
+| baseline | 10 | 13.89 | 52.2 |
+| type-tailored-chunking | 10 | 5.56 | 53.0 |
+| gte-qwen2-embedding | 10 | 17.28 | 51.0 |
+| threshold-0.60-conservative | 4 | 2.18 | 47.4 |
+| threshold-0.0-ceiling | 10 | 13.38 | 52.8 |
+| resist-injection-prompt | 10 | 14.79 | 51.8 |
+| literal-only-prompt | 10 | 10.68 | 53.4 |
+| qwen2.5-3b-generation | 10 | 30.50 | 50.5 |
 
 I do not remember having a firm prediction before the run. The results gave me a reason to be cautious about choosing a bigger model or a longer prompt. I would keep MiniLM/200/40, threshold 0.45 and the baseline prompt/model for now, with staff review. Baseline itself got q05/q06/q08 wrong; keeping it is a temporary choice, not evidence that its answers are reliable.
 
