@@ -1,0 +1,6 @@
+{
+  "containers": "app-nginx-1|registry.doit.wisc.edu/cdis/cs/courses/aicoding/fa26/student-repos/p3/qna-79/nginx:e73f7a3a|Up 3 hours\napp-backend-1|registry.doit.wisc.edu/cdis/cs/courses/aicoding/fa26/student-repos/p3/qna-79/backend:e73f7a3a|Up 3 hours\napp-chromadb-1|chromadb/chroma:1.5.9|Up 7 hours (healthy)\napp-ollama-1|ollama/ollama:0.35.1|Up 7 hours (healthy)\napp-infinity-gte-1|michaelf34/infinity:0.0.77-cpu|Up 7 hours (healthy)\napp-infinity-minilm-1|michaelf34/infinity:0.0.77-cpu|Up 7 hours (healthy)\napp-redis-1|redis:7.0-alpine|Up 7 hours (healthy)\napp-mysql-1|mysql:8.0|Up 7 hours (healthy)\n",
+  "models": "NAME            ID              SIZE      MODIFIED    \nqwen2.5:1.5b    65ec06548149    986 MB    3 hours ago    \nqwen2.5:3b      357c53fb659c    1.9 GB    3 hours ago    \n",
+  "disk": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        48G   34G   14G  72% /\n",
+  "checked_at_utc": "2026-10-26T01:04:13.304408+00:00"
+}

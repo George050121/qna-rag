@@ -295,7 +295,7 @@ function defaultSourceBase(file: File) {
 }
 
 function AddResourceCard({ courseId, onAdded }: { courseId: number; onAdded: () => Promise<void> }) {
-  const [mode, setMode] = useState<'upload' | 'url'>('upload');
+  const [mode, setMode] = useState<'upload' | 'url'>('url');
   const [type, setType] = useState<CourseResourceType>('SYLLABUS');
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
@@ -382,8 +382,8 @@ function AddResourceCard({ courseId, onAdded }: { courseId: number; onAdded: () 
       <CardHeader className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-primary">Add a resource</h3>
         <div className="flex gap-1">
-          {tab('upload', 'Upload', Upload)}
           {tab('url', 'By URL', Link2)}
+          {tab('upload', 'Upload fallback', Upload)}
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -400,7 +400,7 @@ function AddResourceCard({ courseId, onAdded }: { courseId: number; onAdded: () 
             <option value="SYLLABUS">Syllabus page</option>
             <option value="SCHEDULE">Schedule page</option>
             <option value="REPOSITORY">
-              {mode === 'upload' ? 'Repository (.zip, .md or .pdf)' : 'Repository (GitLab URL, cloned with GITLAB_TOKEN)'}
+              {mode === 'upload' ? 'Repository (.zip, .md or .pdf)' : 'Repository (Markdown and PDFs)'}
             </option>
           </select>
         </label>

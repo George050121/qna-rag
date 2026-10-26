@@ -1,0 +1,5 @@
+{"check": "posting", "course_id": 7, "question_id": 21, "ai_post_id": 18, "accepted": true, "history_chunks": 1, "unmatched_at_045": true, "strict_threshold": true, "disabled": true}
+.{"check": "compare", "course_id": 8, "matched": true, "unmatched": true, "dry_run_counts": [0, 0, 0], "permissions": true, "missing_model": 422}
+.{"check": "web_urls", "course_id": 9, "resource_ids": [10, 11], "profiles": [11, 12], "citation_fragments": true, "resync": true}
+.
+3 passed in 17.55s
