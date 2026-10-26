@@ -1,0 +1,77 @@
+{
+  "scope": "origin/main nonmerge author diffs; excludes ai_log and lockfile paths; approximate contribution proxy, not an official grade",
+  "members": {
+    "yding275@wisc.edu": {
+      "lines_added": 13380,
+      "lines_deleted": 535,
+      "files_touched": 183,
+      "line_share_percent": 62.25,
+      "code_days": [
+        "2026-10-10",
+        "2026-10-18",
+        "2026-10-20",
+        "2026-10-22",
+        "2026-10-24",
+        "2026-10-25"
+      ],
+      "days_with_own_nearby_log": [
+        "2026-10-10",
+        "2026-10-18",
+        "2026-10-20",
+        "2026-10-22"
+      ],
+      "own_log_days": [
+        "2026-10-09",
+        "2026-10-10",
+        "2026-10-11",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-15",
+        "2026-10-18",
+        "2026-10-19",
+        "2026-10-22"
+      ]
+    },
+    "jyu448@wisc.edu": {
+      "lines_added": 8109,
+      "lines_deleted": 329,
+      "files_touched": 43,
+      "line_share_percent": 37.75,
+      "code_days": [
+        "2026-10-22",
+        "2026-10-23",
+        "2026-10-24",
+        "2026-10-25"
+      ],
+      "days_with_own_nearby_log": [
+        "2026-10-22",
+        "2026-10-23",
+        "2026-10-24",
+        "2026-10-25"
+      ],
+      "own_log_days": [
+        "2026-10-09",
+        "2026-10-11",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-15",
+        "2026-10-19",
+        "2026-10-20",
+        "2026-10-22",
+        "2026-10-23",
+        "2026-10-24",
+        "2026-10-25"
+      ]
+    }
+  },
+  "schedule_deadline_head": "f57608450d345834bdb0453c37d7c5e66687e2dd",
+  "schedule_required_headings": true,
+  "schedule_all_task_numbers": true,
+  "production_first_parent": [
+    "e73f7a3 Merge branch 'main' into 'production'",
+    "c85d5c4 Merge branch 'main' into 'production'",
+    "ba40336 Merge branch 'main' into 'production'",
+    "2052a87 Update team info",
+    "fccb6a6 Publish template from p3/qna"
+  ]
+}

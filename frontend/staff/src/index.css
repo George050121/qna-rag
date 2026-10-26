@@ -32,7 +32,7 @@
   --danger-hover: 132 30 23;
   --danger-fg: 251 249 244;
   --success: 40 98 52;
-  --warning: 128 82 0;
+  --warning: 120 76 0;
   --ai: 104 58 140;
 }
 
@@ -41,7 +41,7 @@
   --canvas: 22 20 16;
   --surface: 32 29 24;
   --surface-muted: 45 41 34;
-  --line: 118 108 90;
+  --line: 126 116 98;
   --line-muted: 54 49 41;
   --primary: 237 230 214;
   --secondary: 207 198 178;

@@ -27,11 +27,11 @@ npm run dev:student      # from the repo root, or `npm run dev` here
 student/
 ├── index.html            mounts #root, loads src/main.tsx
 ├── vite.config.ts        dev port 5173, /api proxy, production base path
-├── tailwind.config.ts    default palette + system font stack (no custom colors)
+├── tailwind.config.ts    semantic color utilities + system/serif font stacks
 └── src/
     ├── main.tsx          createRoot + StrictMode
     ├── App.tsx           routes, auth guard, header layout
-    ├── index.css         Tailwind layers + dark body background (#0f172a)
+    ├── index.css         Tailwind layers + shared light/dark semantic RGB tokens
     ├── components/ui/    Button, Badge, Card, Input, Textarea   → see its README
     ├── lib/              api client, CourseContext, types, cn() → see its README
     └── pages/            one component per route                → see its README
@@ -66,9 +66,11 @@ student/
 - **Response types are hand-written** in `src/lib/types.ts`. Any backend
   change to a response shape needs a matching edit here and in
   `frontend/staff/src/lib/types.ts`.
-- **The theme is dark-only and hardcoded.** Colors are raw Tailwind palette
-  classes in both `components/ui/` and the pages, plus the body color in
-  `index.css`. There are no semantic tokens yet, which is what T8 adds.
+- **The theme uses semantic tokens.** `index.css` defines light/dark RGB
+  values, `tailwind.config.ts` maps them to utilities, and `lib/theme.ts`
+  persists the choice under `qna-theme`. `index.html` applies it before
+  first paint. Keep the corresponding tokens and primitives in all three
+  apps consistent.
 - **There is no token refresh.** The 2-hour access token isn't renewed, and
   a 401 doesn't redirect to login.
 - **Relationship to the staff app:** `frontend/staff/` started as a copy of

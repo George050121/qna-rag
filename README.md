@@ -241,6 +241,28 @@ Tests run against the live Docker stack (start it first). Activate the environme
 python -m pytest tests/integration/ -q
 ```
 
+### Production-compatible RAG acceptance
+
+The normal suite uses development-only netid login. For a deployed stack,
+run the opt-in acceptance inside the backend runtime, where its database
+and vector-store connections already point at the same stack:
+
+```bash
+PYTHONPATH=/app python -m pytest tests/integration/test_live_rag_acceptance.py \
+  --live-rag --base-url http://127.0.0.1:8000 -s -q -o log_cli=false
+```
+
+Check out the tests inside the container first. Bootstrap admin credentials
+come from the existing runtime environment; do not put passwords in the
+command. Three real logins are shared across the module to respect the
+production rate limit. Each case gets a new course; all writes go through
+HTTP, and SQL/Chroma reads observe background completion, historical Q&A
+and the compare dry-run guarantee. Model/service failures fail the run.
+The URL case fetches the small public `https://example.com/` fixture.
+Auto-answering is disabled during teardown, including after an assertion
+failure. Test accounts/courses are retained as isolated test data; this
+never seeds or changes the frozen evaluation course.
+
 ### Unit tests
 
 Runs against the FastAPI app directly with a mocked database — no Docker stack required:
@@ -363,7 +385,10 @@ Browser (HTTP)
                           │
                      FastAPI :8000
                      ├── SQLAlchemy → MySQL :3306
-                     └── redis-py   → Redis :6379
+                     ├── redis-py   → Redis :6379
+                     ├── embeddings → Infinity (MiniLM and gte, :7997 internally)
+                     ├── retrieval  → ChromaDB :8000 (internal)
+                     └── generation → Ollama :11434
 ```
 
 Everything is plain request/response REST — there is no WebSocket layer, since a question board has no real-time gameplay state to synchronize. Redis is reserved for caching and rate-limiting (a natural place to build the abuse-control mechanism the RAG feature will need).
@@ -373,4 +398,4 @@ Everything is plain request/response REST — there is no WebSocket layer, since
 - **Course** — the scope everything else lives inside. **CourseRoster** tracks gradebook-imported student entries; **UserCourseAccess** is the actual login grant (`STUDENT` or `STAFF`) per user, per course — populated by roster sync at login (students), staff CSV upload (immediate), or a one-off manual admin grant.
 - **Category** — a staff-managed tag; a question can carry more than one.
 - **Question** — the root of a discussion thread. `status` is `OPEN` or `CLOSED`; closing is an explicit staff action, and a closed thread accepts no further posts until reopened.
-- **Post** — every entry in a question's thread (`kind: ANSWER | FOLLOWUP`), from a student or staff member. `author_role` snapshots the poster's course role *at post time*, so a "Course Staff" badge never retroactively changes if someone's access is later revoked. Staff can mark any `ANSWER` post — regardless of who wrote it — `is_accepted`; at most one accepted post per question.
+- **Post** — every entry in a question's thread (`kind: ANSWER | FOLLOWUP`), from a student, staff member or the AI system user. `author_role` snapshots the poster's course role *at post time*, so a "Course Staff" badge never retroactively changes if someone's access is later revoked. Staff can mark any `ANSWER` post — regardless of who wrote it — `is_accepted`; at most one accepted post per question.

@@ -18,7 +18,6 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `pipeline.py` | `run_pipeline`: embed, retrieve, apply the threshold, prompt, generate; metrics and CPU sampling | `auto_answer.py`, `/rag/compare` |
 | `auto_answer.py` | The background task that answers a new question with the course's live settings, posts it as the AI user with its citations, and records a `rag_runs` row | `routers/qa.py` (`create_question`) |
 | `rag_sources.py` | Loads a same-course `IngestionProfile` as `ProfileRef` and returns T4's read-only `ChromaChunkReader` | `auto_answer.py` (compare uses the same reader directly) |
-
 | `ingestion.py` | The background ingestion job for a registered resource, and the startup sweep of interrupted jobs | `routers/rag.py`, the lifespan hook in `main.py` |
 | `historical_qa.py` | Which threads qualify for historical Q&A, and the text of each pair (E.4) | `ingestion.py` |
 | `repo_clone.py` | Shallow-clone a repository and read its `.md` and `.pdf` files. `GITLAB_TOKEN` goes only to the `GITLAB_URL` origin, as a URL-scoped header, never in the URL or arguments | `ingestion.py`, `routers/rag.py` |
@@ -32,13 +31,13 @@ read and write models, and raise typed errors from `common/exceptions.py`
 
 ## Transactions: services flush, callers commit
 
-Services call `db.flush()` to send writes and get generated ids, but **never
-commit**. The router either calls `await db.commit()` itself, or relies on
-`get_db` in `app/database.py`, which commits when the request finishes
-without an error and rolls back if one is raised. A service that raises
-partway through therefore leaves nothing behind. `bootstrap.py` is the
-exception: it runs outside any request, so it opens its own session and
-commits.
+The ordinary board/auth CRUD services flush changes and leave the commit to
+the router or `get_db`. A failed request rolls back. Background services
+`auto_answer.py`, `ingestion.py` and `bootstrap.py` own their sessions and
+commit their work explicitly. Auto-answering commits the run before model
+work, then commits the AI post and citations together. The freeze helper
+also commits while holding the ingestion lock, so queued jobs observe the
+new frozen state before they start.
 
 ## `qa_service.py`: the Q&A board
 

@@ -86,7 +86,8 @@ detail page removes it.
   user to global ADMIN, JSON roster import and editing a roster entry's
   fields exist only as API endpoints. See `src/pages/README.md`.
 - **Uploads are limited to 2 MB** by `read_upload_capped` on the backend.
-  That is fine for CSVs, but an admin or staff upload of course materials,
-  such as the T4 upload fallback, would need a larger cap.
-- **The same theming and token caveats as the other apps:** hardcoded dark
-  colors (T8), no token refresh, and no redirect on 401.
+  Course-material uploads use the separate staff RAG routes with their
+  own larger cap; do not change CSV limits to accommodate those files.
+- **The same semantic light/dark tokens as the other apps** and a persistent
+  `qna-theme` choice. Token refresh and automatic redirect on 401 are still
+  absent.

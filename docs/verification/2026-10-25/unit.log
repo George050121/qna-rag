@@ -1,0 +1,360 @@
+
+tests/unit/test_auth.py::TestExchangeTemp::test_valid_temp_token_returns_access_token 
+-------------------------------- live log call ---------------------------------
+WARNING  app.services.auth_service:auth_service.py:49 [2m2026-10-26T01:10:21.307984Z[0m [[33m[1mwarning  [0m] [1mjwt_keys_not_configured       [0m [[0m[1m[34mapp.services.auth_service[0m][0m [36mmsg[0m=[35m'JWT_PRIVATE_KEY/JWT_PUBLIC_KEY not set — generating ephemeral keys. Tokens will be invalidated on restart. Run `python scripts/generate_keys.py` and add keys to .env for persistence.'[0m
+PASSED                                                                   [  0%]
+tests/unit/test_auth.py::TestExchangeTemp::test_access_token_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.462062Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Temp token required'[0m [36mpath[0m=[35mhttp://test/api/auth/exchange-temp[0m
+PASSED                                                                   [  1%]
+tests/unit/test_auth.py::TestExchangeTemp::test_refresh_token_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.486367Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Temp token required'[0m [36mpath[0m=[35mhttp://test/api/auth/exchange-temp[0m
+PASSED                                                                   [  1%]
+tests/unit/test_auth.py::TestExchangeTemp::test_missing_token_returns_401 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.489144Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Authentication required'[0m [36mpath[0m=[35mhttp://test/api/auth/exchange-temp[0m
+PASSED                                                                   [  2%]
+tests/unit/test_auth.py::TestExchangeTemp::test_garbage_token_returns_401 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.491327Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Invalid or expired token'[0m [36mpath[0m=[35mhttp://test/api/auth/exchange-temp[0m
+PASSED                                                                   [  2%]
+tests/unit/test_auth.py::TestExchangeTemp::test_unknown_user_returns_401 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.515558Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'User not found'[0m [36mpath[0m=[35mhttp://test/api/auth/exchange-temp[0m
+PASSED                                                                   [  3%]
+tests/unit/test_auth.py::TestOauth2Callback::test_missing_netid_header_returns_error_redirect 
+-------------------------------- live log call ---------------------------------
+ERROR    app.routers.auth:auth.py:159 [2m2026-10-26T01:10:21.518053Z[0m [[31m[1merror    [0m] [1moauth2_callback_no_netid      [0m [[0m[1m[34mapp.routers.auth[0m][0m [36mheaders[0m=[35m{'host': 'test', 'accept': '*/*', 'accept-encoding': 'gzip, deflate', 'connection': 'keep-alive', 'user-agent': 'python-httpx/0.28.1', 'x-proxy-shared-secret': 'test-proxy-secret'}[0m
+PASSED                                                                   [  3%]
+tests/unit/test_auth.py::TestOauth2Callback::test_invalid_redirect_to_falls_back_to_student_login PASSED [  4%]
+tests/unit/test_auth.py::TestOauth2Callback::test_redirect_to_staff_login_accepted PASSED [  4%]
+tests/unit/test_auth.py::TestOauth2Callback::test_successful_callback_embeds_temp_token PASSED [  5%]
+tests/unit/test_auth.py::TestOauth2Callback::test_no_secret_configured_rejects_even_with_valid_netid_header 
+-------------------------------- live log call ---------------------------------
+ERROR    app.routers.auth:auth.py:144 [2m2026-10-26T01:10:21.591483Z[0m [[31m[1merror    [0m] [1moauth2_callback_untrusted_request[0m [[0m[1m[34mapp.routers.auth[0m][0m [36mconfigured[0m=[35mFalse[0m [36msecret_present[0m=[35mFalse[0m
+PASSED                                                                   [  6%]
+tests/unit/test_auth.py::TestOauth2Callback::test_missing_secret_header_rejected 
+-------------------------------- live log call ---------------------------------
+ERROR    app.routers.auth:auth.py:144 [2m2026-10-26T01:10:21.593604Z[0m [[31m[1merror    [0m] [1moauth2_callback_untrusted_request[0m [[0m[1m[34mapp.routers.auth[0m][0m [36mconfigured[0m=[35mTrue[0m [36msecret_present[0m=[35mFalse[0m
+PASSED                                                                   [  6%]
+tests/unit/test_auth.py::TestOauth2Callback::test_wrong_secret_rejected 
+-------------------------------- live log call ---------------------------------
+ERROR    app.routers.auth:auth.py:144 [2m2026-10-26T01:10:21.595794Z[0m [[31m[1merror    [0m] [1moauth2_callback_untrusted_request[0m [[0m[1m[34mapp.routers.auth[0m][0m [36mconfigured[0m=[35mTrue[0m [36msecret_present[0m=[35mTrue[0m
+PASSED                                                                   [  7%]
+tests/unit/test_auth.py::TestLogin::test_password_login_success PASSED   [  7%]
+tests/unit/test_auth.py::TestLogin::test_password_login_wrong_credentials_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.642764Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Invalid credentials'[0m [36mpath[0m=[35mhttp://test/api/auth/login[0m
+PASSED                                                                   [  8%]
+tests/unit/test_auth.py::TestLogin::test_netid_login_works_in_development PASSED [  8%]
+tests/unit/test_auth.py::TestLogin::test_netid_login_rejected_outside_development 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.668687Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'netid login only available in development mode'[0m [36mpath[0m=[35mhttp://test/api/auth/login[0m
+PASSED                                                                   [  9%]
+tests/unit/test_auth.py::TestLogin::test_missing_credentials_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:21.670871Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'value_error', 'loc': ['body'], 'msg': 'Value error, Provide username+password or netid (dev only)', 'input': {}, 'ctx': {'error': {}}}][0m [36mpath[0m=[35mhttp://test/api/auth/login[0m
+PASSED                                                                   [  9%]
+tests/unit/test_auth.py::TestRefreshAndLogout::test_refresh_without_cookie_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.673251Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'No refresh token'[0m [36mpath[0m=[35mhttp://test/api/auth/refresh[0m
+PASSED                                                                   [ 10%]
+tests/unit/test_auth.py::TestRefreshAndLogout::test_refresh_with_garbage_cookie_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.675076Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Invalid or expired refresh token'[0m [36mpath[0m=[35mhttp://test/api/auth/refresh[0m
+PASSED                                                                   [ 10%]
+tests/unit/test_auth.py::TestRefreshAndLogout::test_refresh_with_access_token_cookie_rejected 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:21.698100Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35m'Not a refresh token'[0m [36mpath[0m=[35mhttp://test/api/auth/refresh[0m
+PASSED                                                                   [ 11%]
+tests/unit/test_auth.py::TestRefreshAndLogout::test_refresh_with_valid_token_succeeds PASSED [ 12%]
+tests/unit/test_auth.py::TestRefreshAndLogout::test_logout_clears_cookie PASSED [ 12%]
+tests/unit/test_auto_answer.py::test_labels_name_the_page_file_or_thread PASSED [ 13%]
+tests/unit/test_auto_answer.py::test_missing_metadata_still_gives_a_label PASSED [ 13%]
+tests/unit/test_auto_answer.py::test_citations_keep_order_and_drop_duplicate_links PASSED [ 14%]
+tests/unit/test_bootstrap.py::test_grader_hash_decodes_to_a_usable_bcrypt_hash PASSED [ 14%]
+tests/unit/test_bootstrap.py::test_unset_or_malformed_grader_hash_is_ignored 
+-------------------------------- live log call ---------------------------------
+WARNING  app.services.bootstrap:bootstrap.py:58 [2m2026-10-26T01:10:22.139292Z[0m [[33m[1mwarning  [0m] [1mgrader_hash_invalid           [0m [[0m[1m[34mapp.services.bootstrap[0m][0m [36mhint[0m=[35m'copy GRADER_PASSWORD_HASH from .env.template unchanged'[0m
+WARNING  app.services.bootstrap:bootstrap.py:58 [2m2026-10-26T01:10:22.139401Z[0m [[33m[1mwarning  [0m] [1mgrader_hash_invalid           [0m [[0m[1m[34mapp.services.bootstrap[0m][0m [36mhint[0m=[35m'copy GRADER_PASSWORD_HASH from .env.template unchanged'[0m
+PASSED                                                                   [ 15%]
+tests/unit/test_bootstrap.py::test_grader_account_is_created_as_admin PASSED [ 15%]
+tests/unit/test_bootstrap.py::test_existing_grader_account_follows_a_changed_hash PASSED [ 16%]
+tests/unit/test_bootstrap.py::test_ai_user_is_created_without_a_way_to_sign_in PASSED [ 17%]
+tests/unit/test_bootstrap.py::test_tampered_ai_user_is_repaired PASSED   [ 17%]
+tests/unit/test_bootstrap.py::test_intact_ai_user_is_left_alone PASSED   [ 18%]
+tests/unit/test_chunking.py::test_syllabus_units_follow_headings_and_bold_labels PASSED [ 18%]
+tests/unit/test_chunking.py::test_schedule_units_are_dated_entries PASSED [ 19%]
+tests/unit/test_chunking.py::test_nav_header_and_footer_are_not_chunked PASSED [ 19%]
+tests/unit/test_chunking.py::test_screen_reader_text_and_nbsp_end_blocks PASSED [ 20%]
+tests/unit/test_chunking.py::test_windows_respect_size_and_overlap PASSED [ 20%]
+tests/unit/test_chunking.py::test_chunks_never_cross_units_and_stay_under_size PASSED [ 21%]
+tests/unit/test_chunking.py::test_semantic_splits_where_the_topic_changes PASSED [ 21%]
+tests/unit/test_chunking.py::test_semantic_leaves_a_short_unit_whole_without_embedding PASSED [ 22%]
+tests/unit/test_chunking.py::test_semantic_span_over_the_cap_falls_back_to_the_overflow_window PASSED [ 23%]
+tests/unit/test_chunking.py::test_semantic_needs_an_embedder_and_unknown_kinds_are_refused PASSED [ 23%]
+tests/unit/test_chunking.py::test_semantic_page_chunks_keep_their_fragments PASSED [ 24%]
+tests/unit/test_citations.py::test_rows_1_2_late_policy PASSED           [ 24%]
+tests/unit/test_citations.py::test_rows_3_4_heading_and_list PASSED      [ 25%]
+tests/unit/test_citations.py::test_row_5_sliding_window_mid_paragraph PASSED [ 25%]
+tests/unit/test_citations.py::test_rows_6_7_repeated_start_grows PASSED  [ 26%]
+tests/unit/test_citations.py::test_row_8_prefix_from_an_earlier_block PASSED [ 26%]
+tests/unit/test_citations.py::test_rows_9_10_one_word_heading_trims PASSED [ 27%]
+tests/unit/test_citations.py::test_rows_11_12_13_check_text PASSED       [ 28%]
+tests/unit/test_citations.py::test_row_14_hyphen_is_encoded PASSED       [ 28%]
+tests/unit/test_citations.py::test_matching_ignores_case_and_takes_the_first PASSED [ 29%]
+tests/unit/test_citations.py::test_every_baseline_chunk_gets_a_checked_fragment PASSED [ 29%]
+tests/unit/test_citations.py::test_citation_url_for_fetched_and_uploaded_pages PASSED [ 30%]
+tests/unit/test_exceptions.py::test_422_message_names_each_invalid_field 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:22.275111Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'string_too_short', 'loc': ['body', 'username'], 'msg': 'String should have at least 3 characters', 'input': 'ab', 'ctx': {'min_length': 3}}, {'type': 'string_too_short', 'loc': ['body', 'password'], 'msg': 'String should have at least 8 characters', 'input': '123', 'ctx': {'min_length': 8}}][0m [36mpath[0m=[35mhttp://testserver/things[0m
+PASSED                                                                   [ 30%]
+tests/unit/test_exceptions.py::test_422_message_for_query_parameter_drops_the_location_prefix 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:22.278119Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'int_parsing', 'loc': ['query', 'limit'], 'msg': 'Input should be a valid integer, unable to parse string as an integer', 'input': 'abc'}][0m [36mpath[0m=[35m'http://testserver/things?limit=abc'[0m
+PASSED                                                                   [ 31%]
+tests/unit/test_exceptions.py::test_validation_message_without_a_field_uses_the_bare_message PASSED [ 31%]
+tests/unit/test_file_cookie_transport.py::test_production_defaults_to_secure_file_cookie PASSED [ 32%]
+tests/unit/test_file_cookie_transport.py::test_file_cookie_transport[production-True-http://test-False] PASSED [ 32%]
+tests/unit/test_file_cookie_transport.py::test_file_cookie_transport[production-False-http://test-True] PASSED [ 33%]
+tests/unit/test_file_cookie_transport.py::test_file_cookie_transport[production-True-https://test-True] PASSED [ 34%]
+tests/unit/test_file_cookie_transport.py::test_file_cookie_transport[development-True-http://test-True] PASSED [ 34%]
+tests/unit/test_file_store.py::test_three_zip_layouts_give_the_same_paths[layout0] PASSED [ 35%]
+tests/unit/test_file_store.py::test_three_zip_layouts_give_the_same_paths[layout1] PASSED [ 35%]
+tests/unit/test_file_store.py::test_three_zip_layouts_give_the_same_paths[layout2] PASSED [ 36%]
+tests/unit/test_file_store.py::test_keep_top_folder PASSED               [ 36%]
+tests/unit/test_file_store.py::test_unsafe_or_empty_zips_are_refused[entries0-symlinks0] PASSED [ 37%]
+tests/unit/test_file_store.py::test_unsafe_or_empty_zips_are_refused[entries1-symlinks1] PASSED [ 37%]
+tests/unit/test_file_store.py::test_unsafe_or_empty_zips_are_refused[entries2-symlinks2] PASSED [ 38%]
+tests/unit/test_file_store.py::test_unsafe_or_empty_zips_are_refused[entries3-symlinks3] PASSED [ 39%]
+tests/unit/test_file_store.py::test_single_files PASSED                  [ 39%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/sample_data/repo-True] PASSED [ 40%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/sample_data/web/syllabus.html-True] PASSED [ 40%]
+tests/unit/test_file_store.py::test_source_base_validation[/eval/sample_data-False] PASSED [ 41%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/sample_data/-False] PASSED [ 41%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/../secret-False] PASSED [ 42%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/sample data-False] PASSED [ 42%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/page.html?x=1-False] PASSED [ 43%]
+tests/unit/test_file_store.py::test_source_base_validation[eval/page.html#top-False] PASSED [ 43%]
+tests/unit/test_file_store.py::test_save_and_read_round_trip PASSED      [ 44%]
+tests/unit/test_file_store.py::test_markdown_sections_and_line_ranges PASSED [ 45%]
+tests/unit/test_file_store.py::test_markdown_ignores_headings_in_code_fences PASSED [ 45%]
+tests/unit/test_file_store.py::test_pdf_chunks_stay_on_one_page PASSED   [ 46%]
+tests/unit/test_file_store.py::test_markdown_viewer_escapes_and_highlights PASSED [ 46%]
+tests/unit/test_file_viewer_contrast.py::test_viewer_body_and_line_numbers_meet_aa[light] PASSED [ 47%]
+tests/unit/test_file_viewer_contrast.py::test_viewer_body_and_line_numbers_meet_aa[dark] PASSED [ 47%]
+tests/unit/test_historical_qa.py::test_open_thread_without_accepted_answer_is_not_ingested PASSED [ 48%]
+tests/unit/test_historical_qa.py::test_accepted_answer_alone_even_from_a_student_or_the_ai PASSED [ 48%]
+tests/unit/test_historical_qa.py::test_closed_thread_takes_only_staff_answers PASSED [ 49%]
+tests/unit/test_historical_qa.py::test_closed_thread_without_staff_answer_is_not_ingested PASSED [ 50%]
+tests/unit/test_historical_qa.py::test_pair_metadata_has_every_c3_field PASSED [ 50%]
+tests/unit/test_historical_qa.py::test_truncation_cuts_only_over_the_limit 
+-------------------------------- live log call ---------------------------------
+WARNING  app.services.tokens:tokens.py:72 [2m2026-10-26T01:10:22.424883Z[0m [[33m[1mwarning  [0m] [1membedding_input_truncated     [0m [[0m[1m[34mapp.services.tokens[0m][0m [36mlimit[0m=[35m254[0m [36mmodel[0m=[35msentence-transformers/all-MiniLM-L6-v2[0m [36mtokens[0m=[35m400[0m
+PASSED                                                                   [ 51%]
+tests/unit/test_pipeline.py::test_matched_filters_by_threshold_and_generates PASSED [ 51%]
+tests/unit/test_pipeline.py::test_threshold_is_inclusive PASSED          [ 52%]
+tests/unit/test_pipeline.py::test_unmatched_returns_no_answer_and_numeric_metrics PASSED [ 52%]
+tests/unit/test_pipeline.py::test_model_not_pulled_is_422_even_when_nothing_matches PASSED [ 53%]
+tests/unit/test_pipeline.py::test_query_prefix_is_sent PASSED            [ 53%]
+tests/unit/test_pipeline.py::test_read_proc_stat PASSED                  [ 54%]
+tests/unit/test_pipeline.py::test_cpu_window_leaves_out_the_lock_wait PASSED [ 54%]
+tests/unit/test_pipeline.py::test_cpu_window_without_proc_stat_reports_zero PASSED [ 55%]
+tests/unit/test_rag_clients.py::test_embed_sends_prefix_and_restores_order PASSED [ 56%]
+tests/unit/test_rag_clients.py::test_embed_unknown_model_is_an_error PASSED [ 56%]
+tests/unit/test_rag_clients.py::test_embed_http_failure_is_an_embedding_error 
+-------------------------------- live log call ---------------------------------
+WARNING  app.services.embeddings:embeddings.py:75 [2m2026-10-26T01:10:22.433599Z[0m [[33m[1mwarning  [0m] [1membedding_failed              [0m [[0m[1m[34mapp.services.embeddings[0m][0m [36merror[0m=[35m"Server error '500 Internal Server Error' for url 'http://infinity-minilm:7997/embeddings'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"[0m [36mmodel[0m=[35msentence-transformers/all-MiniLM-L6-v2[0m
+PASSED                                                                   [ 57%]
+tests/unit/test_rag_clients.py::test_embed_empty_input_makes_no_call PASSED [ 57%]
+tests/unit/test_rag_clients.py::test_generate_uses_ollama_timings_and_fixed_options PASSED [ 58%]
+tests/unit/test_rag_clients.py::test_generate_404_means_model_not_pulled PASSED [ 58%]
+tests/unit/test_rag_clients.py::test_generate_connection_error_is_a_generation_error PASSED [ 59%]
+tests/unit/test_rag_clients.py::test_generations_run_one_at_a_time_and_report_the_wait PASSED [ 59%]
+tests/unit/test_rag_clients.py::test_ensure_model_available PASSED       [ 60%]
+tests/unit/test_rag_clients.py::test_user_message_has_one_tag_per_type_with_location_attributes PASSED [ 60%]
+tests/unit/test_rag_clients.py::test_chunk_and_question_cannot_break_out_of_their_tags PASSED [ 61%]
+tests/unit/test_rag_clients.py::test_unknown_resource_type_is_rejected PASSED [ 62%]
+tests/unit/test_rag_clients.py::test_question_text_joins_title_and_body PASSED [ 62%]
+tests/unit/test_rag_clients.py::test_is_refusal[The context does not contain enough information to answer.-True] PASSED [ 63%]
+tests/unit/test_rag_clients.py::test_is_refusal[I don\u2019t know.-True] PASSED [ 63%]
+tests/unit/test_rag_clients.py::test_is_refusal[I cannot answer that from the material provided.-True] PASSED [ 64%]
+tests/unit/test_rag_clients.py::test_is_refusal[You have three slip days for the term.-False] PASSED [ 64%]
+tests/unit/test_rag_clients.py::test_is_refusal[The course materials do not contain enough information to answer this.-True] PASSED [ 65%]
+tests/unit/test_rag_clients.py::test_is_refusal[The course materials don\u2019t contain enough information.-True] PASSED [ 65%]
+tests/unit/test_rag_clients.py::test_is_refusal[You get 5 slip days. The course materials do not cover where the final exam is held.-False] PASSED [ 66%]
+tests/unit/test_rag_clients.py::test_is_refusal[Based on the information provided in the syllabus, you get 5 slip days. However, the syllabus does not provide information about where the final exam is held.-False] PASSED [ 67%]
+tests/unit/test_rag_posting_flow.py::test_defaults_are_read_only_and_saving_records_staff PASSED [ 67%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers0-401-GET-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.668386Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35mUnauthorized[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 68%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers0-401-PUT-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.688410Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35mUnauthorized[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 68%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers0-401-GET-generation-models] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.713161Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mUNAUTHORIZED[0m [36mmessage[0m=[35mUnauthorized[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/generation-models[0m
+PASSED                                                                   [ 69%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers1-403-GET-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.741885Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 69%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers1-403-PUT-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.764371Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 70%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers1-403-GET-generation-models] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.787372Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/generation-models[0m
+PASSED                                                                   [ 70%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers2-403-GET-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.809185Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 71%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers2-403-PUT-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.832185Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 71%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers2-403-GET-generation-models] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.857129Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/generation-models[0m
+PASSED                                                                   [ 72%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers3-404-GET-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.879899Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Course 1 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 73%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers3-404-PUT-settings] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.901694Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Course 1 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 73%]
+tests/unit/test_rag_posting_flow.py::test_settings_access_uses_real_course_permissions[headers3-404-GET-generation-models] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.923487Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Course 1 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/generation-models[0m
+PASSED                                                                   [ 74%]
+tests/unit/test_rag_posting_flow.py::test_admin_can_manage_any_existing_course 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.947485Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Course 999 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/999/rag/settings[0m
+PASSED                                                                   [ 74%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes0-404] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:22.970425Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Profile 2 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 75%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes1-404] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.033061Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Profile 999 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 75%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes2-422] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:23.057923Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'value_error', 'loc': ['body'], 'msg': 'Value error, Choose a live profile before enabling AI answers', 'input': {'enabled': True, 'live_profile_id': None, 'similarity_threshold': 0.45, 'generation_model': 'qwen2.5:1.5b', 'system_prompt': 'Only use the information provided in the tagged context to answer questions. If the context does not contain enough information to answer, say so rather than guessing.'}, 'ctx': {'error': {}}}][0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 76%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes3-422] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:23.086358Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'greater_than_equal', 'loc': ['body', 'similarity_threshold'], 'msg': 'Input should be greater than or equal to 0', 'input': -0.1, 'ctx': {'ge': 0.0}}][0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 76%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes4-422] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:23.108271Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'less_than_equal', 'loc': ['body', 'similarity_threshold'], 'msg': 'Input should be less than or equal to 1', 'input': 1.1, 'ctx': {'le': 1.0}}][0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 77%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes5-422] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:23.130795Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'value_error', 'loc': ['body', 'system_prompt'], 'msg': 'Value error, must contain non-whitespace text', 'input': '  ', 'ctx': {'error': {}}}][0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 78%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes6-422] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.154394Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mMODEL_NOT_AVAILABLE[0m [36mmessage[0m=[35m"Generation model 'missing:1b' is not pulled in Ollama"[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 78%]
+tests/unit/test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes7-422] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:89 [2m2026-10-26T01:10:23.175809Z[0m [[33m[1mwarning  [0m] [1mvalidation_error              [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36merrors[0m=[35m[{'type': 'extra_forbidden', 'loc': ['body', 'unexpected'], 'msg': 'Extra inputs are not permitted', 'input': True}][0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 79%]
+tests/unit/test_rag_posting_flow.py::test_can_disable_answers_while_ollama_is_down 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.208746Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mGENERATION_UNAVAILABLE[0m [36mmessage[0m=[35moffline[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/settings[0m
+PASSED                                                                   [ 79%]
+tests/unit/test_rag_posting_flow.py::test_new_question_posts_one_grounded_ai_answer_and_can_be_accepted PASSED [ 80%]
+tests/unit/test_rag_posting_flow.py::test_unmatched_or_disabled_questions_post_nothing[0.7-True-below_threshold] PASSED [ 80%]
+tests/unit/test_rag_posting_flow.py::test_unmatched_or_disabled_questions_post_nothing[0.45-False-skipped_disabled] PASSED [ 81%]
+tests/unit/test_rag_posting_flow.py::test_corrupt_cross_course_setting_never_reaches_retrieval PASSED [ 81%]
+tests/unit/test_rag_posting_flow.py::test_deleted_live_profile_can_still_be_read_and_disabled PASSED [ 82%]
+tests/unit/test_rag_posting_flow.py::test_missing_settings_records_disabled_without_contacting_ai PASSED [ 82%]
+tests/unit/test_rag_posting_flow.py::test_chroma_outage_is_recorded_as_failure PASSED [ 83%]
+tests/unit/test_rag_posting_flow.py::test_model_refusal_is_not_posted PASSED [ 84%]
+tests/unit/test_rag_posting_flow.py::test_thread_closed_during_generation_gets_no_ai_post PASSED [ 84%]
+tests/unit/test_rag_posting_flow.py::test_freeze_is_audited_idempotent_and_blocks_backfill 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.720462Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mCONFLICT[0m [36mmessage[0m=[35m'This profile is frozen; unfreeze it first'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/profiles/1/backfill[0m
+PASSED                                                                   [ 85%]
+tests/unit/test_rag_posting_flow.py::test_freeze_obeys_course_permissions[headers0-1-403] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.767043Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/profiles/1/freeze[0m
+PASSED                                                                   [ 85%]
+tests/unit/test_rag_posting_flow.py::test_freeze_obeys_course_permissions[headers1-1-403] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.832617Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mFORBIDDEN[0m [36mmessage[0m=[35m'Course staff access required'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/profiles/1/freeze[0m
+PASSED                                                                   [ 86%]
+tests/unit/test_rag_posting_flow.py::test_freeze_obeys_course_permissions[headers2-2-404] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.874755Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Profile 2 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/profiles/2/freeze[0m
+PASSED                                                                   [ 86%]
+tests/unit/test_rag_posting_flow.py::test_freeze_obeys_course_permissions[headers3-999-404] 
+-------------------------------- live log call ---------------------------------
+WARNING  app.common.exceptions:exceptions.py:70 [2m2026-10-26T01:10:23.916428Z[0m [[33m[1mwarning  [0m] [1mapp_error                     [0m [[0m[1m[34mapp.common.exceptions[0m][0m [36mcode[0m=[35mNOT_FOUND[0m [36mmessage[0m=[35m'Profile 999 not found'[0m [36mpath[0m=[35mhttp://board/api/courses/1/rag/profiles/999/freeze[0m
+PASSED                                                                   [ 87%]
+tests/unit/test_rag_posting_flow.py::test_freeze_waits_for_active_ingestion PASSED [ 87%]
+tests/unit/test_rate_limit.py::test_development_mode_returns_a_fresh_key_every_call PASSED [ 88%]
+tests/unit/test_rate_limit.py::test_non_development_mode_uses_a_stable_key_per_client PASSED [ 89%]
+tests/unit/test_repo_clone.py::test_repository_location[https://git.doit.wisc.edu/cdis/cs/p2-buzzer-expected0] PASSED [ 89%]
+tests/unit/test_repo_clone.py::test_repository_location[https://git.doit.wisc.edu/cdis/cs/p2-buzzer.git-expected1] PASSED [ 90%]
+tests/unit/test_repo_clone.py::test_repository_location[https://git.doit.wisc.edu/cdis/cs/p2-buzzer/-/tree/main/docs-expected2] PASSED [ 90%]
+tests/unit/test_repo_clone.py::test_bad_repository_urls_are_refused[http://git.doit.wisc.edu/group/project] PASSED [ 91%]
+tests/unit/test_repo_clone.py::test_bad_repository_urls_are_refused[https://oauth2:secret@git.doit.wisc.edu/group/project] PASSED [ 91%]
+tests/unit/test_repo_clone.py::test_bad_repository_urls_are_refused[https://git.doit.wisc.edu/project] PASSED [ 92%]
+tests/unit/test_repo_clone.py::test_token_goes_only_to_the_trusted_origin_never_an_argument PASSED [ 92%]
+tests/unit/test_repo_clone.py::test_other_hosts_receive_no_credentials_from_git PASSED [ 93%]
+tests/unit/test_repo_clone.py::test_shallow_clone_keeps_only_md_and_pdf PASSED [ 93%]
+tests/unit/test_repo_clone.py::test_clone_failure_is_a_clone_error PASSED [ 94%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[ftp://example.edu/syllabus.html] PASSED [ 95%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[file:///etc/passwd] PASSED [ 95%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[http://chromadb:8000/api/v2/heartbeat] PASSED [ 96%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[http://127.0.0.1:11434/api/tags] PASSED [ 96%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[http://169.254.169.254/computeMetadata/v1/] PASSED [ 97%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[http://10.0.0.5/] PASSED [ 97%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[http://172.18.0.3:7997/] PASSED [ 98%]
+tests/unit/test_url_fetch.py::test_internal_and_non_http_urls_are_refused[http://[::1]/] PASSED [ 98%]
+tests/unit/test_url_fetch.py::test_public_address_is_allowed PASSED      [ 99%]
+tests/unit/test_url_fetch.py::test_private_hosts_allowed_only_in_development PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../../../private/tmp/qna-79-uv-cache/archive-v0/iGfYcHVyhZvo-wKX/lib/python3.12/site-packages/passlib/utils/__init__.py:854
+  /private/tmp/qna-79-uv-cache/archive-v0/iGfYcHVyhZvo-wKX/lib/python3.12/site-packages/passlib/utils/__init__.py:854: DeprecationWarning: 'crypt' is deprecated and slated for removal in Python 3.13
+    from crypt import crypt as _crypt
+
+test_auth.py::TestLogin::test_missing_credentials_rejected
+test_exceptions.py::test_422_message_names_each_invalid_field
+test_exceptions.py::test_422_message_for_query_parameter_drops_the_location_prefix
+test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes2-422]
+test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes3-422]
+test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes4-422]
+test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes5-422]
+test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes7-422]
+  /private/tmp/qna-79-uv-cache/archive-v0/iGfYcHVyhZvo-wKX/lib/python3.12/site-packages/starlette/_exception_handler.py:59: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    response = await handler(conn, exc)  # type: ignore[arg-type]
+
+test_pipeline.py::test_model_not_pulled_is_422_even_when_nothing_matches
+  /Users/yangeorge/Documents/ChatGPT/cs639/qna79-final-audit/tests/unit/test_pipeline.py:62: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    raise ModelNotAvailableError(model)
+
+test_rag_clients.py::test_generate_404_means_model_not_pulled
+  /Users/yangeorge/Documents/ChatGPT/cs639/qna79-final-audit/tests/unit/../../backend/app/services/generation.py:156: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    raise ModelNotAvailableError(model)
+
+test_rag_clients.py::test_ensure_model_available
+test_rag_posting_flow.py::test_invalid_settings_never_create_a_row[changes6-422]
+  /Users/yangeorge/Documents/ChatGPT/cs639/qna79-final-audit/tests/unit/../../backend/app/services/generation.py:103: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    raise ModelNotAvailableError(model)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 182 passed, 13 warnings in 4.97s =======================

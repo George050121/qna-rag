@@ -38,9 +38,18 @@ _REPO_ROOT = pathlib.Path(__file__).parent.parent.parent
 
 def pytest_addoption(parser):
     parser.addoption(
+        "--live-rag", action="store_true", default=False,
+        help="Run real RAG acceptance inside the backend runtime (creates isolated test courses/users)",
+    )
+    parser.addoption(
         "--base-url",
         default="http://localhost:8000",
         help="Backend base URL (default: http://localhost:8000)",
+    )
+    parser.addoption(
+        "--repository-url",
+        default=None,
+        help="Small public HTTPS repository for the opt-in clone/re-sync acceptance test",
     )
 
 
