@@ -79,7 +79,7 @@ contrast adjustment was deployed.
 
 ![Live accepted AI answer, light](ui/after/live-ai-answer-light.png)
 
-![Saved demo settings in course 7](ui/after/live-demo-settings.png)
+The settings surface is shown in the [light](ui/after/staff-ai-settings-light.png) and [dark](ui/after/staff-ai-settings-dark.png) theme evidence. The saved course-7 state remains recorded in `post-audit-corpus.json`.
 
 ## Evaluation integrity and quality limits
 

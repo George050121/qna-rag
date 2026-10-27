@@ -1,0 +1,4 @@
+# One canonical author name per email (git help mailmap).
+# Commits made from a laptop and merges clicked in GitLab's web UI used
+# different display names for the same person.
+Jaycee Yu <jyu448@wisc.edu>
