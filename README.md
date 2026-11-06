@@ -27,7 +27,9 @@ The next release will establish passage-level evaluation, preserve exact version
 
 ## Run locally
 
-Use Docker Desktop / Engine and the environment instructions below. Start from `.env.template`, choose your own credentials, then run `docker compose up --build`. The three apps are served through Nginx; optional embedding/model services require additional memory and model downloads. Follow the detailed model and compose instructions before enabling automatic answers. No school VM is required for local development.
+Follow [First-time setup](#first-time-setup) below: configure `.env`, install frontend dependencies, build the apps with `npm run build` for Nginx, start Docker Compose, then apply the database migrations. Optional embedding/model services require additional memory and model downloads. Follow the detailed model and compose instructions before enabling automatic answers. No school VM is required for local development.
+
+For the personal version, leave `GRADER_PASSWORD_HASH` empty. The course-supplied grader hash was removed from this repository and its history; no shared school grader account is needed.
 
 The GitHub workflow builds the real backend image and runs its unit suite inside it, checks Python formatting/contrast, and builds all three React apps. It does not deploy to the former course VM. Passing workflow status and exact revisions are visible in GitHub Actions.
 
@@ -107,7 +109,7 @@ Open `.env` and set:
 | `DATABASE_URL` | Update `change_me_app` to match `MYSQL_PASSWORD` |
 | `ADMIN_USERNAME` | Username for the first admin account |
 | `ADMIN_PASSWORD` | Password for the first admin account |
-| `GRADER_PASSWORD_HASH` | Leave as it is in `.env.template`. Startup creates an admin user named `grader` from it; only course staff know its password, and they use it to grade your deployed application |
+| `GRADER_PASSWORD_HASH` | Leave empty in the personal version; the course grader account is disabled |
 | `JWT_PRIVATE_KEY` | See step 2 (optional in dev — see note below) |
 | `JWT_PUBLIC_KEY` | See step 2 (optional in dev — see note below) |
 
