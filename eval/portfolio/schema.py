@@ -21,6 +21,7 @@ class Review(Record):
     reviewer: str | None = None
     reviewed_at: str | None = None
     note: str = ""
+    subject_sha256: Digest | None = None
 
     @model_validator(mode="after")
     def approval_has_attribution(self) -> Review:
@@ -156,6 +157,7 @@ class Judgment(Record):
     """A person's assessment of one exact answer; not a substring/LLM proxy."""
 
     case_id: Nonempty
+    dataset_sha256: Digest
     repeat: int = Field(ge=1)
     answer_sha256: Digest
     review: Review

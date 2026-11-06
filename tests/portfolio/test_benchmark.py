@@ -144,6 +144,9 @@ def test_review_needs_attribution_and_timestamp(stamp):
 
 
 def test_freeze_detects_changed_labels(copied):
+    initial = Dataset(copied)
+    subjects = {c.id: initial.review_digest(c) for c in initial.cases}
+
     def approve(rows):
         # Only temporary test data is approved, never the committed dataset.
         for row in rows:
@@ -151,6 +154,7 @@ def test_freeze_detects_changed_labels(copied):
                 "status": "approved",
                 "reviewer": "test-fixture-only",
                 "reviewed_at": "2026-11-06T12:00:00Z",
+                "subject_sha256": subjects[row["id"]],
             }
 
     mutate(copied, "cases.jsonl", approve)
@@ -164,7 +168,7 @@ def test_freeze_detects_changed_labels(copied):
         "cases.jsonl",
         lambda rows: rows[0].update(question=rows[0]["question"] + " Clarify."),
     )
-    with pytest.raises(ValueError, match="frozen dataset changed"):
+    with pytest.raises(ValueError, match="label review is stale"):
         Dataset(copied).require_frozen()
 
 
@@ -232,6 +236,7 @@ def test_judgment_binds_exact_answer_and_all_facts(dataset):
     c, o = case(dataset), obs()
     j = Judgment(
         case_id=c.id,
+        dataset_sha256=dataset.sha256,
         repeat=1,
         answer_sha256=digest(o.answer.encode()),
         review=Review(
@@ -253,6 +258,10 @@ def test_judgment_binds_exact_answer_and_all_facts(dataset):
     }
     with pytest.raises(ValueError, match="stale answer judgment"):
         score(dataset, [c], [obs(answer="Changed")], repeats=1, judgments=[j])
+    j.dataset_sha256 = "0" * 64
+    with pytest.raises(ValueError, match="stale dataset judgment"):
+        score(dataset, [c], [o], repeats=1, judgments=[j])
+    j.dataset_sha256 = dataset.sha256
     j.facts = {}
     with pytest.raises(ValueError, match="every expected fact"):
         score(dataset, [c], [o], repeats=1, judgments=[j])

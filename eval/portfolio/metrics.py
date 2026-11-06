@@ -95,6 +95,8 @@ def score(
             raise ValueError(f"duplicate judgment or no matching answer: {key}")
         if judgment.review.status != "approved":
             raise ValueError("answer judgments require attributed human approval")
+        if judgment.dataset_sha256 != dataset.sha256:
+            raise ValueError(f"stale dataset judgment: {key}")
         if digest(item.answer.encode()) != judgment.answer_sha256:
             raise ValueError(f"stale answer judgment: {key}")
         if set(judgment.facts) != {f.id for f in case_map[item.case_id].expected_facts}:

@@ -138,6 +138,21 @@ class Dataset:
                     raise ValueError(f"unknown span: {evidence.span_id}")
                 if self.documents[span.document_id].pack != case.pack:
                     raise ValueError(f"evidence crosses course packs: {case.id}")
+            if (
+                case.review.status == "approved"
+                and case.review.subject_sha256 != self.review_digest(case)
+            ):
+                raise ValueError(f"label review is stale or unbound: {case.id}")
+
+    def review_digest(self, case: Case) -> str:
+        return digest(
+            canonical(
+                {
+                    "case": case.model_dump(exclude={"review"}),
+                    "corpus_sha256": digest(canonical(self.corpus.model_dump())),
+                }
+            )
+        )
 
     def summary(self) -> dict:
         return {
@@ -175,6 +190,8 @@ class Dataset:
             raise ValueError("dataset does not meet the M1A release counts/formats")
         if summary["human_approved"] != summary["cases"]:
             raise ValueError("human label review is incomplete; dataset remains draft")
+        if any(c.review.subject_sha256 != self.review_digest(c) for c in self.cases):
+            raise ValueError("human label review is stale or unbound")
 
     def freeze(self, reviewer: str) -> Path:
         self.check_release_requirements()

@@ -69,6 +69,7 @@ def review_packet(dataset: Dataset) -> str:
         lines += [f"- {doc.pack}: [{doc.title}]({doc.path}) ({doc.authority})"]
     lines += [""]
     for case in dataset.cases:
+        lines += [f"Label review subject SHA256: `{dataset.review_digest(case)}`", ""]
         lines += [
             f"## {case.id} ({case.split}; {case.group_id})",
             "",
