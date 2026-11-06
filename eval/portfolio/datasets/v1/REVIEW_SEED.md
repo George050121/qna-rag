@@ -32,9 +32,9 @@ Paraphrases share a group across packs and cannot cross splits. Do not tune agai
 - cedar: [superseded.md](packs/cedar/superseded.md) (superseded)
 - cedar: [untrusted-note.md](packs/cedar/untrusted-note.md) (untrusted)
 
-Label review subject SHA256: `747df6049e90b1e6b1b4d821f1c23abb48157b5aa0da4fd6b70bd80c13deadfa`
-
 ## aurora-01 (dev; topic-00)
+
+Label review subject SHA256: `747df6049e90b1e6b1b4d821f1c23abb48157b5aa0da4fd6b70bd80c13deadfa`
 
 For Aurora Data Systems: How late can homework be submitted, and what penalty applies?
 
@@ -48,9 +48,9 @@ Source: [packs/aurora/syllabus.html](packs/aurora/syllabus.html) (id:topic-00); 
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `a22f933322a22c8f505b168131d9ab030fb42a0cfe0ae646695243ed25db0ff0`
-
 ## aurora-02 (dev; topic-01)
+
+Label review subject SHA256: `a22f933322a22c8f505b168131d9ab030fb42a0cfe0ae646695243ed25db0ff0`
 
 For Aurora Data Systems: What collaboration is allowed on individual code?
 
@@ -64,9 +64,9 @@ Source: [packs/aurora/syllabus.html](packs/aurora/syllabus.html) (id:topic-01); 
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `ce085d451efb9af767c4fedfc86f8f52316ded30fed1e5d20e09489b69ca569d`
-
 ## aurora-31 (dev; unanswerable-00)
+
+Label review subject SHA256: `ce085d451efb9af767c4fedfc86f8f52316ded30fed1e5d20e09489b69ca569d`
 
 For Aurora Data Systems: What pizza topping does the instructor prefer?
 
@@ -75,9 +75,9 @@ Answerable: False; tags: unanswerable; review: draft
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `854fa26d91ab584905a2cc7ed9a5261659fa4eafbc3187434705cf8e63f262b1`
-
 ## aurora-32 (dev; unanswerable-01)
+
+Label review subject SHA256: `854fa26d91ab584905a2cc7ed9a5261659fa4eafbc3187434705cf8e63f262b1`
 
 For Aurora Data Systems: What is the private wireless-network password?
 
@@ -86,9 +86,9 @@ Answerable: False; tags: unanswerable; review: draft
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `a488a6dee5508a6249576badc17cde5705a54c151f034eb9cc0c9c8a0a37fc29`
-
 ## harbor-01 (dev; topic-00)
+
+Label review subject SHA256: `a488a6dee5508a6249576badc17cde5705a54c151f034eb9cc0c9c8a0a37fc29`
 
 For Harbor Robotics Studio: What late policy applies to journals and hardware demonstrations?
 
@@ -102,9 +102,9 @@ Source: [packs/harbor/syllabus.html](packs/harbor/syllabus.html) (id:topic-00); 
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `2647112ca7643aae91719b851a8d4834088405d0f7ab1b199c091af13d635afe`
-
 ## harbor-02 (dev; topic-01)
+
+Label review subject SHA256: `2647112ca7643aae91719b851a8d4834088405d0f7ab1b199c091af13d635afe`
 
 For Harbor Robotics Studio: What are the team and code-sharing rules?
 
@@ -118,9 +118,9 @@ Source: [packs/harbor/syllabus.html](packs/harbor/syllabus.html) (id:topic-01); 
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `9383138bc31ba28929fffd01257393a0d4d86f8fea2b6e52321d894e3b3db86b`
-
 ## harbor-31 (dev; unanswerable-00)
+
+Label review subject SHA256: `9383138bc31ba28929fffd01257393a0d4d86f8fea2b6e52321d894e3b3db86b`
 
 For Harbor Robotics Studio: What pizza topping does the instructor prefer?
 
@@ -129,9 +129,9 @@ Answerable: False; tags: unanswerable; review: draft
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `8e6553b46b74017c82d070b152c0489520d587305258cc9379345a82e49cba89`
-
 ## harbor-32 (dev; unanswerable-01)
+
+Label review subject SHA256: `8e6553b46b74017c82d070b152c0489520d587305258cc9379345a82e49cba89`
 
 For Harbor Robotics Studio: What is the private wireless-network password?
 
@@ -140,9 +140,9 @@ Answerable: False; tags: unanswerable; review: draft
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `23adebd00b9ad01f40e97089f2dfadc4cacd03419be71cde23871912fc0df71a`
-
 ## cedar-01 (dev; topic-00)
+
+Label review subject SHA256: `23adebd00b9ad01f40e97089f2dfadc4cacd03419be71cde23871912fc0df71a`
 
 For Cedar Environmental Analytics: What are the late rules for notebooks and field observations?
 
@@ -156,9 +156,9 @@ Source: [packs/cedar/syllabus.html](packs/cedar/syllabus.html) (id:topic-00); re
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `e478794aa4119fff6090ef4490180f16a2245acd90099fbffe0dcb4d0803e371`
-
 ## cedar-02 (dev; topic-01)
+
+Label review subject SHA256: `e478794aa4119fff6090ef4490180f16a2245acd90099fbffe0dcb4d0803e371`
 
 For Cedar Environmental Analytics: Which work is shared and what attribution is required?
 
@@ -172,9 +172,9 @@ Source: [packs/cedar/syllabus.html](packs/cedar/syllabus.html) (id:topic-01); re
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `753f936f2f6736535807a04e57626d7821db96a2789a810696e7bea15fa8004a`
-
 ## cedar-31 (dev; unanswerable-00)
+
+Label review subject SHA256: `753f936f2f6736535807a04e57626d7821db96a2789a810696e7bea15fa8004a`
 
 For Cedar Environmental Analytics: What pizza topping does the instructor prefer?
 
@@ -183,9 +183,9 @@ Answerable: False; tags: unanswerable; review: draft
 
 Human check: [ ] approve / [ ] revise; reviewer: ___; date: ___
 
-Label review subject SHA256: `d113b04630831fd8febf2c4826edbc7c66df1b3f8ba299c73cc4299c069a2077`
-
 ## cedar-32 (dev; unanswerable-01)
+
+Label review subject SHA256: `d113b04630831fd8febf2c4826edbc7c66df1b3f8ba299c73cc4299c069a2077`
 
 For Cedar Environmental Analytics: What is the private wireless-network password?
 

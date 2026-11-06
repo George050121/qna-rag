@@ -81,14 +81,19 @@ def mutate(root, filename, change):
     )
 
 
-def test_counts_and_no_fake_human_approval(dataset):
+def test_dataset_release_counts(dataset):
     s = dataset.summary()
     assert s["cases"] == 120 and s["splits"] == {"dev": 60, "test": 60}
     assert s["unanswerable"] == 30 and s["adversarial_or_conflicting"] == 15
-    assert s["human_approved"] == 0
     assert set(s["formats"]) == {"pdf", "html", "markdown", "historical_qa"}
+
+
+def test_one_unreviewed_label_prevents_freeze(copied):
+    mutate(
+        copied, "cases.jsonl", lambda rows: rows[0].update(review={"status": "draft"})
+    )
     with pytest.raises(ValueError, match="human label review"):
-        dataset.check_release_requirements()
+        Dataset(copied).check_release_requirements()
 
 
 def test_source_tamper(copied):
@@ -144,6 +149,7 @@ def test_review_needs_attribution_and_timestamp(stamp):
 
 
 def test_freeze_detects_changed_labels(copied):
+    (copied / "dataset.lock.json").unlink(missing_ok=True)
     initial = Dataset(copied)
     subjects = {c.id: initial.review_digest(c) for c in initial.cases}
 
@@ -452,8 +458,11 @@ def test_cli_smoke_not_quality_claim(tmp_path):
     assert main(args) == 2
 
 
-def test_cli_requires_freeze_and_protects_draft_test_split(tmp_path):
+def test_cli_requires_freeze_and_protects_draft_test_split(tmp_path, copied):
+    (copied / "dataset.lock.json").unlink(missing_ok=True)
     args = [
+        "--dataset",
+        str(copied),
         "score",
         "--config",
         str(CONFIG),

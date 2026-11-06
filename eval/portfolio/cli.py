@@ -69,9 +69,10 @@ def review_packet(dataset: Dataset) -> str:
         lines += [f"- {doc.pack}: [{doc.title}]({doc.path}) ({doc.authority})"]
     lines += [""]
     for case in dataset.cases:
-        lines += [f"Label review subject SHA256: `{dataset.review_digest(case)}`", ""]
         lines += [
             f"## {case.id} ({case.split}; {case.group_id})",
+            "",
+            f"Label review subject SHA256: `{dataset.review_digest(case)}`",
             "",
             case.question,
             "",
@@ -165,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
             dataset, cases, observations, repeats=args.repeats, judgments=judgments
         )
         report.update(
-            status="frozen-labels" if frozen else "DRAFT — labels not human-reviewed",
+            status="frozen-labels" if frozen else "PROVISIONAL — not a frozen-label evaluation",
             publishable_quality_claim=False,
             split=args.split,
             dataset=dataset.summary(),
