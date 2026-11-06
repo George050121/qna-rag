@@ -5,6 +5,7 @@ A course Q&A application that retrieves teaching materials, generates local-mode
 **Status:** private personal continuation of a completed two-person course project. The imported application is functional; the portfolio upgrades below are planned. The former school VM is a historical deployment, not a guaranteed public demo.
 
 - [中文执行路线](docs/portfolio/ROADMAP.zh-CN.md) · [Detailed roadmap and acceptance criteria](docs/portfolio/ROADMAP.md)
+- [Passage benchmark scaffold and draft dataset](eval/portfolio/README.md)
 - [Six actionable development tasks](docs/portfolio/TASKS.md) · [Migration validation](docs/portfolio/VALIDATION.md)
 - [Imported versions and measurement limits](docs/portfolio/BASELINE.md)
 - [Authorship and individual contributions](docs/portfolio/OWNERSHIP.md)

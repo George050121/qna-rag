@@ -14,6 +14,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  portfolio-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r eval/portfolio/requirements.lock
+      - run: ruff check eval/portfolio tests/portfolio
+      - run: ruff format --check eval/portfolio tests/portfolio
+      - run: python -m pytest tests/portfolio -q
+      - run: python -m eval.portfolio validate
+      - name: Exercise synthetic replay (not a live-model benchmark)
+        run: >-
+          python -m eval.portfolio score --allow-draft
+          --config eval/portfolio/config.example.json
+          --responses eval/portfolio/fixtures/smoke-responses.jsonl
+          --case aurora-01 --case aurora-02 --case aurora-31 --case aurora-32
+          --output "$RUNNER_TEMP/portfolio-smoke"
+
   secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 5

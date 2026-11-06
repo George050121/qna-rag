@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "provenance": "Original fictional material and AI-authored draft labels for this personal continuation; no real student/course data.",
+  "human_review_complete": false,
+  "counts": {
+    "cases": 120,
+    "documents": 21,
+    "spans": 66
+  },
+  "generator": "eval/portfolio/tools/build_dataset.py",
+  "pdf_generator": "reportlab==4.4.9; invariant PDF metadata"
+}
