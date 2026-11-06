@@ -11,11 +11,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urldefrag, urlsplit
+from urllib.parse import urlsplit
 
 import httpx
 
 from .dataset import Dataset, canonical, digest, normalize
+from .identity import file_scope, history_course, source_identity
 from .schema import Case, CompareReply, Observation, RankedPassage, RunConfig
 
 
@@ -58,10 +59,21 @@ def validate_bindings(dataset: Dataset, bindings: dict, cases: list[Case]) -> No
         ):
             raise ValueError(f"document binding version mismatch: {doc_id}")
         parts = urlsplit(bound["source_url"])
-        if parts.username or parts.password or parts.query:
+        scoped_course = history_course(bound["source_url"])
+        if parts.username or parts.password or (parts.query and scoped_course is None):
             raise ValueError(
                 "source bindings must not contain credentials or query tokens"
             )
+        if scoped_course is not None and scoped_course != bindings["courses"].get(
+            dataset.documents[doc_id].pack
+        ):
+            raise ValueError("historical-Q&A binding has the wrong course scope")
+        source_identity(bound["source_url"])
+        scope = file_scope(bound["source_url"])
+        if scope and scope[0] != bindings["courses"].get(
+            dataset.documents[doc_id].pack
+        ):
+            raise ValueError("file binding has the wrong course scope")
 
 
 def map_passages(
@@ -78,8 +90,8 @@ def map_passages(
             for s in dataset.spans.values()
             if dataset.documents[s.document_id].pack == pack
             and s.document_id in bindings["documents"]
-            and urldefrag(bindings["documents"][s.document_id]["source_url"])[0]
-            == urldefrag(source)[0]
+            and source_identity(bindings["documents"][s.document_id]["source_url"])
+            == source_identity(source)
             and normalize(s.text) == normalize(text)
         ]
         # No substring or best-score guessing. Ambiguous/unrecognized chunks
