@@ -166,7 +166,9 @@ def main(argv: list[str] | None = None) -> int:
             dataset, cases, observations, repeats=args.repeats, judgments=judgments
         )
         report.update(
-            status="frozen-labels" if frozen else "PROVISIONAL — not a frozen-label evaluation",
+            status="frozen-labels"
+            if frozen
+            else "PROVISIONAL — not a frozen-label evaluation",
             publishable_quality_claim=False,
             split=args.split,
             dataset=dataset.summary(),
