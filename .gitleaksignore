@@ -1,0 +1,23 @@
+# Reviewed November 6, 2026; exact historical findings only.
+# 17 matches are grep regular expressions, not credentials.
+# One is the base64-encoded bcrypt grader password hash supplied in the course
+# environment template, not a plaintext password or API token.
+# No directory-wide or rule-wide suppression.
+f0ed0b139d82c0a5a6fa6edb3def7914435bb912:ai_log/2026-10-11_20-00-35_48ef4fe3.md:generic-api-key:41
+4156b63a59b5b0008b0f2d79ea14817a0395837e:ai_log/2026-10-11_17-27-56_48ef4fe3.md:generic-api-key:42
+424d6fe2f32ddaab09f7e162b31717d87a778085:ai_log/2026-10-12_10-12-04_48ef4fe3.md:generic-api-key:41
+773db1e1d51a7b65f59ad2e1ed8da0b1c9a0dd87:ai_log/2026-10-11_20-01-33_48ef4fe3.md:generic-api-key:41
+d5ebeb75c0a05e7fa2ece93f744f282cf0e27c89:ai_log/2026-10-11_16-22-10_48ef4fe3.md:generic-api-key:41
+9409c29dced5ba9e2f0ecd64fd69919392d4c238:ai_log/2026-10-12_10-09-07_48ef4fe3.md:generic-api-key:41
+c8dd4881b68f72dbab1147b7939618c16c488146:ai_log/2026-10-11_19-57-51_48ef4fe3.md:generic-api-key:41
+e14bb9836ec895939ac57cef101cd8ab564a4468:ai_log/2026-10-11_15-54-31_48ef4fe3.md:generic-api-key:41
+b6c823b4c3a964b31301127aeffa3d281a65ad48:ai_log/2026-10-11_15-08-58_48ef4fe3.md:generic-api-key:41
+0a5a916b6d91752539ea83393f54f2fadf71ff7e:ai_log/2026-10-11_17-42-08_48ef4fe3.md:generic-api-key:41
+ec247c3b43d7f96315d467343f9fbf98c690d11f:ai_log/2026-10-11_16-24-06_48ef4fe3.md:generic-api-key:56
+2ffd0310ce9359838db14a2a74a2963e74520eb9:ai_log/2026-10-11_17-58-21_48ef4fe3.md:generic-api-key:54
+35d92b970c11f80150cb7e0808a98f33f0bfd1bc:ai_log/2026-10-11_19-47-35_48ef4fe3.md:generic-api-key:41
+ef8d7c35c40c1ce496561fee9faf1daa495f8742:ai_log/2026-10-11_15-51-12_48ef4fe3.md:generic-api-key:41
+5f6ef883dd216d4700e68a223ac760da783e1c19:ai_log/2026-10-11_15-06-29_48ef4fe3.md:generic-api-key:42
+ed8121a67be58659372675d9dec2a71726feaeab:ai_log/2026-10-11_15-07-27_48ef4fe3.md:generic-api-key:41
+ad52a8c3d08fc7c69df6f68d574a291a8977cae5:ai_log/2026-10-11_15-04-41_48ef4fe3.md:generic-api-key:41
+fccb6a660a824674874aeb966ed3a35dfea4c0df:.env.template:generic-api-key:45

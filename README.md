@@ -1,3 +1,42 @@
+# QnA RAG
+
+A course Q&A application that retrieves teaching materials, generates local-model answers and links students to supporting sources. Students ask and discuss; course staff manage resources and AI settings; administrators manage users and courses.
+
+**Status:** private personal continuation of a completed two-person course project. The imported application is functional; the portfolio upgrades below are planned. The former school VM is a historical deployment, not a guaranteed public demo.
+
+- [Development roadmap and acceptance criteria](docs/portfolio/ROADMAP.md)
+- [Imported versions and measurement limits](docs/portfolio/BASELINE.md)
+- [Authorship and individual contributions](docs/portfolio/OWNERSHIP.md)
+- [RAG architecture and original experiments](docs/design-rag.md)
+
+```mermaid
+flowchart LR
+  UI[Student / Staff / Admin React apps] --> N[Nginx]
+  N --> API[FastAPI]
+  API --> SQL[(MySQL)]
+  API --> Redis[(Redis)]
+  API --> RAG[Retrieval and answer pipeline]
+  RAG --> Chroma[(Chroma)]
+  RAG --> Infinity[Infinity embeddings]
+  RAG --> Ollama[Ollama local generation]
+```
+
+Historical evidence: 182 unit tests passed in the final production image; the original evaluation completed 112 requests across eight configurations without HTTP errors. Those counts do not measure answer correctness. Known limits include whole-page citation fallback, URL-level evaluation labels and background work that does not survive process failure.
+
+The next release will establish passage-level evaluation, preserve exact versioned source spans, compare retrieval approaches and make answer delivery recoverable. See the roadmap for targets and experiment design; these features are not yet implemented.
+
+## Run locally
+
+Use Docker Desktop / Engine and the environment instructions below. Start from `.env.template`, choose your own credentials, then run `docker compose up --build`. The three apps are served through Nginx; optional embedding/model services require additional memory and model downloads. Follow the detailed model and compose instructions before enabling automatic answers. No school VM is required for local development.
+
+The GitHub workflow builds the real backend image and runs its unit suite inside it, checks Python formatting/contrast, and builds all three React apps. It does not deploy to the former course VM. Passing workflow status and exact revisions are visible in GitHub Actions.
+
+---
+
+## Original course documentation
+
+The following instructions and deployment references are preserved as historical course documentation; school infrastructure and grader configuration are not the personal deployment configuration.
+
 ## Your Team
 
 - Jaycee Yu (jyu448@wisc.edu)
