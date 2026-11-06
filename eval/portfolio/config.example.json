@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "label": "baseline-qwen-minilm",
+  "ingestion_profile": "portfolio-baseline-v1",
+  "similarity_threshold": 0.45,
+  "system_prompt": "Only use the information provided in the tagged context to answer questions. If the context does not contain enough information to answer, say so rather than guessing.",
+  "generation_model": "qwen2.5:1.5b",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "generation_revision": null,
+  "embedding_revision": null,
+  "hardware": "UNRECORDED: replace with actual server CPU/GPU/RAM before a measured run",
+  "concurrency": 1,
+  "timeout_seconds": 180.0
+}

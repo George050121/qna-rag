@@ -26,3 +26,8 @@ data/
 *.swp
 *.swo
 .venv/
+
+# Independent portfolio evaluation environments and raw local runs
+.venv-eval/
+eval/portfolio/runs/
+eval/portfolio/*.local.json

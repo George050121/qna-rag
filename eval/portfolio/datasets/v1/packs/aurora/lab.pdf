@@ -1,0 +1,109 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 8 0 R /MediaBox [ 0 0 612 792 ] /Parent 7 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/PageMode /UseNone /Pages 7 0 R /Type /Catalog
+>>
+endobj
+6 0 obj
+<<
+/Author (QnA portfolio synthetic fixture) /CreationDate (D:20000101000000+00'00') /Creator (anonymous) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (unspecified) /Title (Aurora Data Systems - synthetic lab briefing) /Trapped /False
+>>
+endobj
+7 0 obj
+<<
+/Count 1 /Kids [ 4 0 R ] /Type /Pages
+>>
+endobj
+8 0 obj
+<<
+/Length 1293
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+BT /F2 18 Tf 21.6 TL ET
+BT 1 0 0 1 54 734 Tm (Aurora Data Systems) Tj T* ET
+BT /F1 10 Tf 12 TL ET
+BT 1 0 0 1 54 714 Tm (Fictional lab briefing - benchmark fixture, not a real course) Tj T* ET
+BT /F2 13 Tf 15.6 TL ET
+BT 1 0 0 1 54 666 Tm (Safety briefing) Tj T* ET
+q
+1 0 0 1 54 616 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 23 Tm /F1 11 Tf 17 TL -0.070571 Tw (Aurora lab machines must not contain real personal records; use the synthetic customer fixture supplied) Tj T* 0 Tw (with the assignment.) Tj T* ET
+Q
+Q
+BT /F2 13 Tf 15.6 TL ET
+BT 1 0 0 1 54 574 Tm (Recovery procedure) Tj T* ET
+q
+1 0 0 1 54 524 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 23 Tm /F1 11 Tf 17 TL (For Aurora recovery, stop the importer, restore the latest verified snapshot and replay events after its) Tj T* (recorded offset; never reset offsets before restoration.) Tj T* ET
+Q
+Q
+BT /F2 13 Tf 15.6 TL ET
+BT 1 0 0 1 54 482 Tm (Report contents) Tj T* ET
+q
+1 0 0 1 54 432 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 23 Tm /F1 11 Tf 17 TL (The Aurora technical report must include a failure timeline, a reproducible command and a before/after) Tj T* (latency table with hardware and cache state.) Tj T* ET
+Q
+Q
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 54 42 Tm (Page 1 | Synthetic sources; generated labels require human review) Tj T* ET
+ 
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000514 00000 n 
+0000000582 00000 n 
+0000000901 00000 n 
+0000000960 00000 n 
+trailer
+<<
+/ID 
+[<33bdf305d9ff6abef716c101f3206d9a><33bdf305d9ff6abef716c101f3206d9a>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 6 0 R
+/Root 5 0 R
+/Size 9
+>>
+startxref
+2304
+%%EOF
