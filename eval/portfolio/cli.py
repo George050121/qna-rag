@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .dataset import Dataset, canonical, digest, load_jsonl
 from .metrics import score
+from .preflight import inspect
 from .runner import collect, provenance, write_report
 from .schema import Case, Corpus, Judgment, Observation, RunConfig
 
@@ -33,6 +34,12 @@ def parser() -> argparse.ArgumentParser:
     review.add_argument("--output", type=Path, required=True)
     freeze = commands.add_parser("freeze")
     freeze.add_argument("--reviewer", required=True)
+    preflight = commands.add_parser("preflight")
+    preflight.add_argument("--config", type=Path, required=True)
+    preflight.add_argument("--bindings", type=Path, required=True)
+    preflight.add_argument("--base-url", required=True)
+    preflight.add_argument("--pack", action="append")
+    preflight.add_argument("--output", type=Path, required=True)
     for name in ("score", "collect"):
         cmd = commands.add_parser(name)
         cmd.add_argument("--config", type=Path, required=True)
@@ -116,6 +123,33 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "validate":
             print(json.dumps(dataset.summary(), indent=2))
             return 0
+        if args.command == "preflight":
+            if args.output.exists():
+                raise ValueError("output already exists; choose a new preflight path")
+            report = inspect(
+                dataset,
+                RunConfig.model_validate_json(args.config.read_text()),
+                json.loads(args.bindings.read_text()),
+                args.base_url,
+                os.environ.get("QNA_EVAL_TOKEN", ""),
+                packs=args.pack,
+            )
+            with args.output.open("x", encoding="utf-8") as out:
+                json.dump(report, out, indent=2, ensure_ascii=False, allow_nan=False)
+                out.write("\n")
+            print(
+                json.dumps(
+                    {
+                        "output": str(args.output),
+                        "ready_for_provisional_collection": report[
+                            "ready_for_provisional_collection"
+                        ],
+                        "errors": report["errors"],
+                    },
+                    indent=2,
+                )
+            )
+            return 0 if report["ready_for_provisional_collection"] else 2
         if args.command == "review-packet":
             with args.output.open("x", encoding="utf-8") as out:
                 out.write(review_packet(dataset))

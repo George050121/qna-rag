@@ -59,7 +59,7 @@ Create a local bindings JSON:
 }
 ```
 
-Those IDs/URL are illustrative; bind each actual document. URLs are exact identities after removing the fragment, not substring checks. The declared source hash must match the dataset, but the old API does not prove the server serves that version. **Bindings are operator declarations; server versions and model digests remain unverified in the report.**
+Those IDs/URL are illustrative; bind each actual document. URLs are exact identities, not substring checks. Fragments and a single valid `?lines=start-end` annotation on the app file route are presentation details; other query parameters are preserved. A historical-Q&A `/student/questions/ID?course=ID` binding is allowed only with the matching numeric course scope. The declared source hash must match the dataset, but the old API does not prove the server serves that version. **Bindings are operator declarations; server versions and model digests remain unverified in the report.**
 
 Supply your own short-lived staff/admin access token in `QNA_EVAL_TOKEN` locally, without committing it or putting it in a config/command-line argument. The collector reads no `.env`, uses no default password, refuses redirects and does not persist request headers or failure bodies. Use your trusted personal HTTPS endpoint when credentials travel off the local machine.
 
@@ -99,3 +99,22 @@ python eval/portfolio/tools/build_dataset.py --output /tmp/portfolio-draft-rebui
 PDFs use fixed metadata and were visually inspected at generation. Generation always creates draft reviews. It never overwrites a frozen dataset or grants approval.
 
 Issue #1 remains open for human review/freeze, proper app passage/corpus binding, verified model/hardware provenance, controlled cold/warm repetitions and the measured baseline with human fact/citation assessments. Retrieval tuning belongs to M2 after the baseline; exact source viewers belong to M1B. Legacy `eval/report.*`, `eval/ground_truth.json`, `eval/configs.json` and the school deployment remain outside this change.
+
+
+## Read-only preflight before collecting answers
+
+This check is independent of label approval. It queries only the existing staff GET endpoints for profiles, resources and per-resource chunks. It does not call compare, ingest, approve/freeze labels or change a running course. After creating your own isolated personal-development courses and a local bindings file, run:
+
+```bash
+python -m eval.portfolio preflight \
+  --config /tmp/my-portfolio-config.json --bindings /tmp/my-portfolio-bindings.json \
+  --base-url http://localhost:8080 --output /tmp/portfolio-preflight-1.json
+```
+
+Use `--pack aurora` to inspect one pack; default is all three. `QNA_EVAL_TOKEN` supplies the authorization header to the explicitly selected API origin. Citation URLs are inspected as strings, never fetched, so an unrelated citation host does not receive that token. Redirects are refused; response bodies/headers and raw chunk text are not persisted in this report. The file is created exclusively; choose a new filename on each run.
+
+Preflight checks an unambiguous profile in the right course, frozen state, embedding-model agreement, DONE resources, unique resource/chunk IDs, bound sources and the presence of chunks for each dataset document. It checks profile/resource state again at the end and reports visible changes. The catalog fingerprint covers profile settings, chunk IDs, source-identity hashes and text hashes; the report includes per-document exact-span coverage. Contained subspans are diagnostic only and never silently promoted into scored passage identities. It does not use relevance labels to select a mapping.
+
+Exit 0 means only `ready_for_provisional_collection=true`. Missing/failing prerequisites return 2 with structured error codes. It **never** means the benchmark is ready for publishable quality claims: raw per-file versions, all historical-Q&A windows, vectors/model weights and browser citation precision are not proven by this existing API. No API sequence is claimed to be a transactional snapshot, and an ABA change can escape the before/after check. A stable preflight fingerprint also does not establish identical embeddings.
+
+This catches operational mistakes and exposes alignment gaps before spending time on model calls. It does not remove the manual-review/freeze requirement or solve the remaining source-version and passage-binding work in Issue #1.
