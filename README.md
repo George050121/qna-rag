@@ -2,7 +2,7 @@
 
 A course Q&A application that retrieves teaching materials, generates local-model answers and links students to supporting sources. Students ask and discuss; course staff manage resources and AI settings; administrators manage users and courses.
 
-**Status:** private personal continuation of a completed two-person course project. The imported application is functional; the portfolio upgrades below are planned. The former school VM is a historical deployment, not a guaranteed public demo.
+**Status:** personal continuation of a completed two-person course project. The imported application is functional; the portfolio upgrades below are planned. The former school VM is a historical deployment, not a guaranteed public demo.
 
 - [中文执行路线](docs/portfolio/ROADMAP.zh-CN.md) · [Detailed roadmap and acceptance criteria](docs/portfolio/ROADMAP.md)
 - [Six actionable development tasks](docs/portfolio/TASKS.md) · [Migration validation](docs/portfolio/VALIDATION.md)
@@ -42,10 +42,9 @@ The following instructions and deployment references are preserved as historical
 
 ## Your Team
 
-- Jaycee Yu (jyu448@wisc.edu)
+- Jaycee Yu
 - Yanhao Ding (yding275@wisc.edu)
 
-Reach your partner directly by emailing the address above — it's their @wisc.edu NetID email.
 ---
 
 # QnA
