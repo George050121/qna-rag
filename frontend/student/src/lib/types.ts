@@ -18,6 +18,12 @@ export interface AuthorSummary {
   display_name: string;
 }
 
+export interface SimilarQuestion {
+  id: number;
+  title: string;
+  similarity: number;
+}
+
 export interface QuestionSummary {
   id: number;
   course_id: number;

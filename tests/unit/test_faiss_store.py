@@ -41,7 +41,7 @@ class FakeCollection:
             "embeddings": np.array([r[2] for _, r in page]),
         }
 
-    def query(self, query_embeddings, n_results, include):
+    def query(self, query_embeddings, n_results, include, where=None):
         q = np.array(query_embeddings[0])
         scored = []
         for text, meta, v in self.rows.values():

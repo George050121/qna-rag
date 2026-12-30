@@ -62,13 +62,33 @@ class _Snapshot:
     texts: list[str]
     metadatas: list[dict]
 
-    def search(self, vector: list[float], k: int) -> list[tuple[str, dict, float]]:
+    def search(
+        self, vector: list[float], k: int, resource_type: str | None = None
+    ) -> list[tuple[str, dict, float]]:
         if self.index is None:
             return []
         query = np.array([vector], dtype=np.float32)
         faiss.normalize_L2(query)
-        scores, rows = self.index.search(query, min(k, len(self.texts)))
-        # HNSW pads with -1 when it finds fewer than k.
+        k = min(k, len(self.texts))
+        if resource_type is None:
+            scores, rows = self.index.search(query, k)
+        else:
+            # Always exact: a graph search that may only return a few of the
+            # nodes it visits can miss most of them.
+            wanted = [
+                i
+                for i, m in enumerate(self.metadatas)
+                if m["resource_type"] == resource_type
+            ]
+            exact = self.index
+            if isinstance(exact, faiss.IndexHNSWFlat):
+                exact = faiss.downcast_index(exact.storage)
+            scores, rows = exact.search(
+                query,
+                k,
+                params=faiss.SearchParameters(sel=faiss.IDSelectorBatch(wanted)),
+            )
+        # Faiss pads with -1 when it finds fewer than k.
         return [
             (self.texts[row], self.metadatas[row], float(score))
             for score, row in zip(scores[0], rows[0])
@@ -152,16 +172,30 @@ class FaissChunkReader:
     """The pipeline's read-only `ChunkReader` (D.6), over the Faiss copy."""
 
     async def query(
-        self, course_id: int, profile_id: int, vector: list[float], k: int
+        self,
+        course_id: int,
+        profile_id: int,
+        vector: list[float],
+        k: int,
+        resource_type: str | None = None,
     ) -> list[RetrievedChunk]:
-        return await asyncio.to_thread(self._query, course_id, profile_id, vector, k)
+        return await asyncio.to_thread(
+            self._query, course_id, profile_id, vector, k, resource_type
+        )
 
     def _query(
-        self, course_id: int, profile_id: int, vector: list[float], k: int
+        self,
+        course_id: int,
+        profile_id: int,
+        vector: list[float],
+        k: int,
+        resource_type: str | None = None,
     ) -> list[RetrievedChunk]:
         name = vector_store.collection_name(course_id, profile_id)
         try:
             snapshot = _current(name)
         except NotFoundError:  # nothing ingested into this profile yet
             return []
-        return vector_store.to_chunks(snapshot.search(vector, k), course_id)
+        return vector_store.to_chunks(
+            snapshot.search(vector, k, resource_type), course_id
+        )

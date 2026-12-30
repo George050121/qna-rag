@@ -9,7 +9,7 @@ is no global data cache. A page fetches when it mounts and again when
 |---|---|---|
 | `LoginPage.tsx` | `/login` | `POST /auth/login`, then `POST /auth/exchange-temp` for dev login |
 | `QuestionsPage.tsx` | `/questions` | `GET /courses/{id}/categories`, `GET /courses/{id}/questions?category_id&status&q` |
-| `AskQuestionPage.tsx` | `/questions/new` | `GET /courses/{id}/categories`, `POST /courses/{id}/questions` |
+| `AskQuestionPage.tsx` | `/questions/new` | `GET /courses/{id}/categories`, `GET /courses/{id}/questions/similar?q`, `POST /courses/{id}/questions` |
 | `QuestionDetailPage.tsx` | `/questions/:questionId` | `GET /courses/{id}/questions/{qid}`, `POST .../posts` |
 
 ## `LoginPage.tsx`
@@ -40,6 +40,9 @@ category badges. If the user has no courses, the page shows "You aren't
 enrolled in any course yet."
 
 ## `AskQuestionPage.tsx`
+
+While the student writes, links to similar resolved threads appear under the
+title ([how they are chosen](../../../../docs/similar-questions.md)).
 
 A form with a title, a body and category chips that can be toggled. At least
 one category is required. The page refuses to submit without one ("Select at

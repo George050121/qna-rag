@@ -1,0 +1,48 @@
+dev, asked with title
+  {"threshold": 0.4, "asks_with_suggestions": 0.985, "suggestions_that_are_similar": 0.567, "found_when_one_exists": "162/189", "shown_when_none_exists": "11/11"}
+  {"threshold": 0.45, "asks_with_suggestions": 0.985, "suggestions_that_are_similar": 0.576, "found_when_one_exists": "162/189", "shown_when_none_exists": "11/11"}
+  {"threshold": 0.5, "asks_with_suggestions": 0.96, "suggestions_that_are_similar": 0.582, "found_when_one_exists": "156/189", "shown_when_none_exists": "11/11"}
+  {"threshold": 0.55, "asks_with_suggestions": 0.92, "suggestions_that_are_similar": 0.602, "found_when_one_exists": "150/189", "shown_when_none_exists": "10/11"}
+  {"threshold": 0.6, "asks_with_suggestions": 0.855, "suggestions_that_are_similar": 0.62, "found_when_one_exists": "137/189", "shown_when_none_exists": "7/11"}
+  {"threshold": 0.65, "asks_with_suggestions": 0.75, "suggestions_that_are_similar": 0.659, "found_when_one_exists": "115/189", "shown_when_none_exists": "6/11"}
+  {"threshold": 0.7, "asks_with_suggestions": 0.495, "suggestions_that_are_similar": 0.723, "found_when_one_exists": "83/189", "shown_when_none_exists": "3/11"}
+  {"threshold": 0.75, "asks_with_suggestions": 0.315, "suggestions_that_are_similar": 0.737, "found_when_one_exists": "55/189", "shown_when_none_exists": "2/11"}
+  {"threshold": 0.8, "asks_with_suggestions": 0.125, "suggestions_that_are_similar": 0.879, "found_when_one_exists": "23/189", "shown_when_none_exists": "1/11"}
+  {"threshold": 0.85, "asks_with_suggestions": 0.04, "suggestions_that_are_similar": 0.889, "found_when_one_exists": "7/189", "shown_when_none_exists": "0/11"}
+  {"threshold": 0.9, "asks_with_suggestions": 0.0, "suggestions_that_are_similar": null, "found_when_one_exists": "0/189", "shown_when_none_exists": "0/11"}
+dev, asked with title+body
+  {"threshold": 0.4, "asks_with_suggestions": 1.0, "suggestions_that_are_similar": 0.57, "found_when_one_exists": "164/189", "shown_when_none_exists": "11/11"}
+  {"threshold": 0.45, "asks_with_suggestions": 0.995, "suggestions_that_are_similar": 0.576, "found_when_one_exists": "163/189", "shown_when_none_exists": "10/11"}
+  {"threshold": 0.5, "asks_with_suggestions": 0.98, "suggestions_that_are_similar": 0.591, "found_when_one_exists": "163/189", "shown_when_none_exists": "8/11"}
+  {"threshold": 0.55, "asks_with_suggestions": 0.955, "suggestions_that_are_similar": 0.607, "found_when_one_exists": "158/189", "shown_when_none_exists": "7/11"}
+  {"threshold": 0.6, "asks_with_suggestions": 0.915, "suggestions_that_are_similar": 0.614, "found_when_one_exists": "146/189", "shown_when_none_exists": "7/11"}
+  {"threshold": 0.65, "asks_with_suggestions": 0.835, "suggestions_that_are_similar": 0.64, "found_when_one_exists": "132/189", "shown_when_none_exists": "6/11"}
+  {"threshold": 0.7, "asks_with_suggestions": 0.645, "suggestions_that_are_similar": 0.698, "found_when_one_exists": "103/189", "shown_when_none_exists": "4/11"}
+  {"threshold": 0.75, "asks_with_suggestions": 0.405, "suggestions_that_are_similar": 0.784, "found_when_one_exists": "68/189", "shown_when_none_exists": "2/11"}
+  {"threshold": 0.8, "asks_with_suggestions": 0.2, "suggestions_that_are_similar": 0.868, "found_when_one_exists": "37/189", "shown_when_none_exists": "1/11"}
+  {"threshold": 0.85, "asks_with_suggestions": 0.085, "suggestions_that_are_similar": 0.923, "found_when_one_exists": "16/189", "shown_when_none_exists": "0/11"}
+  {"threshold": 0.9, "asks_with_suggestions": 0.035, "suggestions_that_are_similar": 1.0, "found_when_one_exists": "7/189", "shown_when_none_exists": "0/11"}
+test, asked with title
+  {"threshold": 0.4, "asks_with_suggestions": 0.98, "suggestions_that_are_similar": 0.58, "found_when_one_exists": "174/186", "shown_when_none_exists": "11/14"}
+  {"threshold": 0.45, "asks_with_suggestions": 0.97, "suggestions_that_are_similar": 0.591, "found_when_one_exists": "172/186", "shown_when_none_exists": "10/14"}
+  {"threshold": 0.5, "asks_with_suggestions": 0.945, "suggestions_that_are_similar": 0.601, "found_when_one_exists": "171/186", "shown_when_none_exists": "8/14"}
+  {"threshold": 0.55, "asks_with_suggestions": 0.915, "suggestions_that_are_similar": 0.614, "found_when_one_exists": "164/186", "shown_when_none_exists": "7/14"}
+  {"threshold": 0.6, "asks_with_suggestions": 0.855, "suggestions_that_are_similar": 0.638, "found_when_one_exists": "150/186", "shown_when_none_exists": "5/14"}
+  {"threshold": 0.65, "asks_with_suggestions": 0.715, "suggestions_that_are_similar": 0.672, "found_when_one_exists": "123/186", "shown_when_none_exists": "3/14"}
+  {"threshold": 0.7, "asks_with_suggestions": 0.54, "suggestions_that_are_similar": 0.721, "found_when_one_exists": "94/186", "shown_when_none_exists": "3/14"}
+  {"threshold": 0.75, "asks_with_suggestions": 0.305, "suggestions_that_are_similar": 0.762, "found_when_one_exists": "51/186", "shown_when_none_exists": "1/14"}
+  {"threshold": 0.8, "asks_with_suggestions": 0.16, "suggestions_that_are_similar": 0.822, "found_when_one_exists": "27/186", "shown_when_none_exists": "0/14"}
+  {"threshold": 0.85, "asks_with_suggestions": 0.07, "suggestions_that_are_similar": 0.833, "found_when_one_exists": "13/186", "shown_when_none_exists": "0/14"}
+  {"threshold": 0.9, "asks_with_suggestions": 0.015, "suggestions_that_are_similar": 0.5, "found_when_one_exists": "2/186", "shown_when_none_exists": "0/14"}
+test, asked with title+body
+  {"threshold": 0.4, "asks_with_suggestions": 0.995, "suggestions_that_are_similar": 0.572, "found_when_one_exists": "169/186", "shown_when_none_exists": "14/14"}
+  {"threshold": 0.45, "asks_with_suggestions": 0.975, "suggestions_that_are_similar": 0.579, "found_when_one_exists": "168/186", "shown_when_none_exists": "12/14"}
+  {"threshold": 0.5, "asks_with_suggestions": 0.96, "suggestions_that_are_similar": 0.593, "found_when_one_exists": "167/186", "shown_when_none_exists": "9/14"}
+  {"threshold": 0.55, "asks_with_suggestions": 0.94, "suggestions_that_are_similar": 0.609, "found_when_one_exists": "165/186", "shown_when_none_exists": "8/14"}
+  {"threshold": 0.6, "asks_with_suggestions": 0.9, "suggestions_that_are_similar": 0.633, "found_when_one_exists": "156/186", "shown_when_none_exists": "4/14"}
+  {"threshold": 0.65, "asks_with_suggestions": 0.765, "suggestions_that_are_similar": 0.688, "found_when_one_exists": "134/186", "shown_when_none_exists": "2/14"}
+  {"threshold": 0.7, "asks_with_suggestions": 0.59, "suggestions_that_are_similar": 0.753, "found_when_one_exists": "104/186", "shown_when_none_exists": "2/14"}
+  {"threshold": 0.75, "asks_with_suggestions": 0.375, "suggestions_that_are_similar": 0.832, "found_when_one_exists": "71/186", "shown_when_none_exists": "0/14"}
+  {"threshold": 0.8, "asks_with_suggestions": 0.235, "suggestions_that_are_similar": 0.863, "found_when_one_exists": "44/186", "shown_when_none_exists": "0/14"}
+  {"threshold": 0.85, "asks_with_suggestions": 0.1, "suggestions_that_are_similar": 0.962, "found_when_one_exists": "20/186", "shown_when_none_exists": "0/14"}
+  {"threshold": 0.9, "asks_with_suggestions": 0.03, "suggestions_that_are_similar": 1.0, "found_when_one_exists": "6/186", "shown_when_none_exists": "0/14"}
