@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     FAISS_EXACT_MAX_CHUNKS: int = 20_000
     # HNSW search width: higher finds more of the true top k, more slowly.
     FAISS_HNSW_EF_SEARCH: int = 128
+    # Similar resolved threads shown while a student writes a question. The
+    # threshold only fits MiniLM's scores (docs/similar-questions.md).
+    SIMILAR_QUESTIONS_THRESHOLD: float = 0.65
+    SIMILAR_QUESTIONS_SHOWN: int = 3
     # Auto-answer tasks waiting at once before new ones are skipped (E.1)
     RAG_MAX_PENDING_ANSWERS: int = 20
     OLLAMA_NUM_CTX: int = 4096

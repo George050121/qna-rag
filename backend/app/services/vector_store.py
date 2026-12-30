@@ -140,12 +140,24 @@ class ChromaChunkReader:
     """The pipeline's read-only `ChunkReader` (D.6, layer 2). It can only query."""
 
     async def query(
-        self, course_id: int, profile_id: int, vector: list[float], k: int
+        self,
+        course_id: int,
+        profile_id: int,
+        vector: list[float],
+        k: int,
+        resource_type: str | None = None,
     ) -> list[RetrievedChunk]:
-        return await asyncio.to_thread(self._query, course_id, profile_id, vector, k)
+        return await asyncio.to_thread(
+            self._query, course_id, profile_id, vector, k, resource_type
+        )
 
     def _query(
-        self, course_id: int, profile_id: int, vector: list[float], k: int
+        self,
+        course_id: int,
+        profile_id: int,
+        vector: list[float],
+        k: int,
+        resource_type: str | None = None,
     ) -> list[RetrievedChunk]:
         try:
             collection = client().get_collection(
@@ -156,6 +168,7 @@ class ChromaChunkReader:
         got = collection.query(
             query_embeddings=[vector],
             n_results=k,
+            where={"resource_type": resource_type} if resource_type else None,
             include=["documents", "metadatas", "distances"],
         )
         return to_chunks(

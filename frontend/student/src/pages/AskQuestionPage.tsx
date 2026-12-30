@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useCourse } from '../lib/CourseContext';
-import type { Category, QuestionDetail } from '../lib/types';
+import type { Category, QuestionDetail, SimilarQuestion } from '../lib/types';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
@@ -17,11 +17,35 @@ export default function AskQuestionPage() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [similar, setSimilar] = useState<SimilarQuestion[]>([]);
 
   useEffect(() => {
     if (!courseId) return;
     api.get<Category[]>(`/courses/${courseId}/categories`).then(setCategories);
   }, [courseId]);
+
+  // Look for resolved threads once the student pauses. Purely a hint: if it
+  // fails, asking still works, so errors are not shown.
+  useEffect(() => {
+    const text = `${title}\n${body}`.trim().slice(0, 2000);
+    if (!courseId || title.trim().length < 10) {
+      setSimilar([]);
+      return;
+    }
+    let current = true;
+    const timer = setTimeout(() => {
+      api
+        .get<SimilarQuestion[]>(
+          `/courses/${courseId}/questions/similar?q=${encodeURIComponent(text)}`,
+        )
+        .then((found) => current && setSimilar(found))
+        .catch(() => current && setSimilar([]));
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [courseId, title, body]);
 
   function toggleCategory(id: number) {
     setSelected((prev) => {
@@ -69,6 +93,25 @@ export default function AskQuestionPage() {
               onChange={(e) => setTitle(e.target.value)}
               required
             />
+            {similar.length > 0 && (
+              <div className="rounded-lg border border-line bg-surface-muted p-3" aria-live="polite">
+                <p className="text-sm text-muted mb-1">These answered questions may help:</p>
+                <ul className="space-y-1">
+                  {similar.map((s) => (
+                    <li key={s.id}>
+                      <a
+                        href={`${import.meta.env.BASE_URL}questions/${s.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm text-primary underline"
+                      >
+                        {s.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <Textarea
               placeholder="Describe your question in detail…"
               value={body}

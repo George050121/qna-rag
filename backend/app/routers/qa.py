@@ -26,8 +26,9 @@ from ..schemas.qa import (
     QuestionCreate,
     QuestionDetail,
     QuestionSummary,
+    SimilarQuestion,
 )
-from ..services import auto_answer, ingestion, qa_service
+from ..services import auto_answer, ingestion, qa_service, similar_questions
 
 router = APIRouter(tags=["qa"])
 logger = structlog.get_logger()
@@ -142,6 +143,20 @@ async def list_questions(
 ) -> list:
     questions = await qa_service.list_questions(db, course_id, category_id, status, q)
     return [qa_service.serialize_question_summary(question) for question in questions]
+
+
+# Declared before /questions/{question_id}, which would otherwise match it.
+@router.get(
+    "/courses/{course_id}/questions/similar", response_model=list[SimilarQuestion]
+)
+async def list_similar_questions(
+    course_id: int,
+    _: Annotated[CourseMember, Depends(require_course_member)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    q: str = Query(min_length=10, max_length=2000),
+) -> list[dict]:
+    """Resolved threads that may already answer the question being written."""
+    return await similar_questions.find(db, course_id, q)
 
 
 @router.post(

@@ -29,6 +29,7 @@ read and write models, and raise typed errors from `common/exceptions.py`
 | `tokens.py` | Count tokens with the reference (MiniLM) tokenizer | `chunking.py` via `ingestion.py`, `routers/rag.py` |
 | `vector_store.py` | ChromaDB client: one collection per (course, profile); `ChromaChunkReader` is the pipeline's read-only `ChunkReader` | `ingestion.py`, `routers/rag.py`, the RAG pipeline |
 | `faiss_store.py` | `FaissChunkReader`: the same `ChunkReader` over an in-memory Faiss copy of a collection, rebuilt after writes ([design and measurements](../../../docs/faiss-retrieval.md)) | `rag_sources.py` |
+| `similar_questions.py` | Resolved threads similar to a question being written ([threshold and error rates](../../../docs/similar-questions.md)) | `routers/qa.py` |
 
 ## Transactions: services flush, callers commit
 

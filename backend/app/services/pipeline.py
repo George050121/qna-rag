@@ -68,11 +68,16 @@ class ChunkReader(Protocol):
 
     `query` returns at most `k` chunks, highest similarity first, with
     historical Q&A windows already merged by `question_id` (C.7). It doesn't
-    apply a threshold.
+    apply a threshold. `resource_type` limits the search to one type.
     """
 
     async def query(
-        self, course_id: int, profile_id: int, vector: list[float], k: int
+        self,
+        course_id: int,
+        profile_id: int,
+        vector: list[float],
+        k: int,
+        resource_type: str | None = None,
     ) -> list[RetrievedChunk]: ...
 
 

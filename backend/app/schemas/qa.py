@@ -99,6 +99,12 @@ class PostAcceptPatch(BaseModel):
     is_accepted: bool
 
 
+class SimilarQuestion(BaseModel):
+    id: int
+    title: str
+    similarity: float
+
+
 class QuestionDetail(BaseModel):
     id: int
     course_id: int
