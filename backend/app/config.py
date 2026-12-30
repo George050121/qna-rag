@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -55,6 +57,15 @@ class Settings(BaseSettings):
     # Retrieval and generation (D.8). Identical on every call, so none of
     # them becomes an extra comparison axis.
     RAG_TOP_K: int = 5
+    # "chroma" queries ChromaDB over HTTP. "faiss" searches an index held in
+    # this process, built from ChromaDB, which stays the store of record
+    # (docs/faiss-retrieval.md).
+    RAG_RETRIEVER: Literal["chroma", "faiss"] = "chroma"
+    # Up to this many chunks, Faiss compares the question with every chunk
+    # (exact). Above it, an approximate HNSW graph.
+    FAISS_EXACT_MAX_CHUNKS: int = 20_000
+    # HNSW search width: higher finds more of the true top k, more slowly.
+    FAISS_HNSW_EF_SEARCH: int = 128
     # Auto-answer tasks waiting at once before new ones are skipped (E.1)
     RAG_MAX_PENDING_ANSWERS: int = 20
     OLLAMA_NUM_CTX: int = 4096

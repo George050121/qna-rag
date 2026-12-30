@@ -2,14 +2,17 @@
 Where the RAG pipeline gets its profile and its chunks: the seam between
 T5 (pipeline, auto-answering) and T4 (ingestion profiles, vector store).
 
-Both compare and auto-answering use T4's course-scoped Chroma collections.
+Both compare and auto-answering read T4's course-scoped Chroma collections,
+directly or through a Faiss index built from them (`RAG_RETRIEVER`).
 """
 
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..config import settings
 from ..models.rag import IngestionProfile
+from .faiss_store import FaissChunkReader
 from .pipeline import ChunkReader, ProfileRef
 from .vector_store import ChromaChunkReader
 
@@ -30,5 +33,7 @@ async def load_profile(
 
 
 def chunk_reader() -> ChunkReader:
-    """The same read-only chunk reader used by /rag/compare (D.6)."""
+    """The read-only chunk reader for compare and auto-answering (D.6)."""
+    if settings.RAG_RETRIEVER == "faiss":
+        return FaissChunkReader()
     return ChromaChunkReader()

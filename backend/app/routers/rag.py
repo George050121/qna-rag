@@ -36,7 +36,7 @@ from ..schemas.rag import (
     UploadPreview,
     UrlResourceCreate,
 )
-from ..services import file_store, qa_service, repo_clone, vector_store
+from ..services import file_store, qa_service, rag_sources, repo_clone, vector_store
 from ..services.citations import citation_url
 from ..services.ingestion import run_ingestion, run_profile_backfill, set_profile_frozen
 from ..services.pipeline import ProfileRef, QueryConfig, run_pipeline
@@ -515,7 +515,7 @@ async def rag_compare(
     # The pipeline only reads: its chunk reader can only query (D.6, layer 2),
     # and it never calls qa_service (layer 1).
     outcome = await run_pipeline(
-        course_id, body.question, config, vector_store.ChromaChunkReader()
+        course_id, body.question, config, rag_sources.chunk_reader()
     )
 
     # The full unfiltered top k goes to the log, not a table: a row could be

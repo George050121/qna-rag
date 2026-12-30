@@ -12,6 +12,8 @@ The chromadb client is synchronous; callers run these in a worker thread.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
+from collections.abc import Iterable
 from functools import lru_cache
 from urllib.parse import urlsplit
 
@@ -22,6 +24,10 @@ from chromadb.errors import NotFoundError
 from ..config import settings
 from .citations import citation_url
 from .pipeline import RetrievedChunk
+
+# Writes seen by this process, per collection. The Faiss reader compares this
+# with the count its index was built at, to know when to rebuild.
+_write_counts: Counter[str] = Counter()
 
 
 @lru_cache(maxsize=1)
@@ -36,6 +42,10 @@ def client() -> ClientAPI:
 
 def collection_name(course_id: int, profile_id: int) -> str:
     return f"c{course_id}-p{profile_id}"
+
+
+def write_count(name: str) -> int:
+    return _write_counts[name]
 
 
 def resource_chunks(name: str, resource_id: int) -> list[dict]:
@@ -58,6 +68,7 @@ class CollectionWriter:
     """Add and delete chunks in one profile's collection."""
 
     def __init__(self, name: str):
+        self._name = name
         self._collection = client().get_or_create_collection(
             name,
             configuration={"hnsw": {"space": "cosine"}},
@@ -80,16 +91,49 @@ class CollectionWriter:
         metadatas: list[dict],
     ) -> None:
         if ids:
-            self._collection.add(
-                ids=ids, documents=documents, embeddings=embeddings, metadatas=metadatas
-            )
+            try:
+                self._collection.add(
+                    ids=ids,
+                    documents=documents,
+                    embeddings=embeddings,
+                    metadatas=metadatas,
+                )
+            finally:  # a failed request may still have written something
+                _write_counts[self._name] += 1
 
     def delete(self, ids: list[str]) -> None:
         if ids:
-            self._collection.delete(ids=ids)
+            try:
+                self._collection.delete(ids=ids)
+            finally:
+                _write_counts[self._name] += 1
 
     def count(self) -> int:
         return self._collection.count()
+
+
+def to_chunks(
+    hits: Iterable[tuple[str, dict, float]], course_id: int
+) -> list[RetrievedChunk]:
+    """(text, metadata, cosine similarity) hits, best first, as pipeline chunks."""
+    chunks: list[RetrievedChunk] = []
+    seen_threads: set[int] = set()
+    for text, meta, similarity in hits:
+        # Historical Q&A search windows of one thread count once (C.7);
+        # results arrive best first, so the first window is the best.
+        if meta["resource_type"] == "historical_qa":
+            if meta["question_id"] in seen_threads:
+                continue
+            seen_threads.add(meta["question_id"])
+        chunks.append(
+            RetrievedChunk(
+                text=text,
+                similarity=similarity,
+                source_url=citation_url(meta, course_id, settings.FRONTEND_URL),
+                metadata=dict(meta),
+            )
+        )
+    return chunks
 
 
 class ChromaChunkReader:
@@ -114,23 +158,12 @@ class ChromaChunkReader:
             n_results=k,
             include=["documents", "metadatas", "distances"],
         )
-        chunks: list[RetrievedChunk] = []
-        seen_threads: set[int] = set()
-        for text, meta, distance in zip(
-            got["documents"][0], got["metadatas"][0], got["distances"][0]
-        ):
-            # Historical Q&A search windows of one thread count once (C.7);
-            # results arrive best first, so the first window is the best.
-            if meta["resource_type"] == "historical_qa":
-                if meta["question_id"] in seen_threads:
-                    continue
-                seen_threads.add(meta["question_id"])
-            chunks.append(
-                RetrievedChunk(
-                    text=text,
-                    similarity=1.0 - distance,  # cosine collections (D.2)
-                    source_url=citation_url(meta, course_id, settings.FRONTEND_URL),
-                    metadata=dict(meta),
+        return to_chunks(
+            (
+                (text, meta, 1.0 - distance)  # cosine collections (D.2)
+                for text, meta, distance in zip(
+                    got["documents"][0], got["metadatas"][0], got["distances"][0]
                 )
-            )
-        return chunks
+            ),
+            course_id,
+        )

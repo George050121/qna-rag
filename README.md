@@ -9,6 +9,7 @@ A course Q&A application that retrieves teaching materials, generates local-mode
 - [Imported versions and measurement limits](docs/portfolio/BASELINE.md)
 - [Authorship and individual contributions](docs/portfolio/OWNERSHIP.md)
 - [RAG architecture and original experiments](docs/design-rag.md)
+- [Optional in-process Faiss retrieval, with measurements](docs/faiss-retrieval.md)
 
 ```mermaid
 flowchart LR
